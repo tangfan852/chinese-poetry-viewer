@@ -1,0 +1,60 @@
+# 修改与版本演进记录 (Changelog)
+
+本项目基于上游开源古诗词数据库 **[chinese-poetry/chinese-poetry](https://github.com/chinese-poetry/chinese-poetry)**（MIT 许可证）进行应用化构建与二次开发。以下按时间与版本完整标注每一次功能迭代与数据清洗修改：
+
+---
+
+## [v1.0.0] - 2026-12-15 — 全量纯离线 Android 客户端与 GitHub Actions 云端打包
+
+### 新增 (Added)
+- **原生全量离线 Android 客户端 (`android/`)**：
+  - 基于 `Kotlin` + `WebView` + Google 官方 `androidx.sqlite:sqlite-bundled`（内置编译开启 `FTS5` 全文检索引擎，消除不同安卓系统自带 SQLite 缺失 FTS5 模块的兼容问题）。
+  - **纯离线零联网权限**：`AndroidManifest.xml` 不申请任何网络权限，39 万篇古诗词完全在手机本地毫秒级检索。
+  - **首次启动流式解压与进度页 (`DatabaseInstaller.kt`, `MainActivity.kt`)**：将 321 MB 全量数据库 Gzip 压缩并切分为 16 MB `.gzpart` 分片内置于 APK `assets/db/`，首次打开 App 自动流式合并解压并实时显示进度百分比，解压完成后原子重命名，后续启动秒开。
+  - **本地虚拟域名拦截服务 (`PoetryApiServer.kt`)**：在 WebView `shouldInterceptRequest` 中拦截 `/api/stats`、`/api/recommend`、`/api/search`、`/api/poems/:id`、`/api/random`、`/api/authors`，实现与桌面端 Node.js 完全一致的查询与相关性排序逻辑。
+  - **手机端交互适配**：接入系统返回键/手势（优先关闭诗词精读弹窗、次级返回「开卷雅荐」首页），并桥接安卓系统剪贴板。
+- **Android 资源打包脚本 (`scripts/prepare-android-assets.mjs`)**：
+  - 自动压缩切分 `data/poetry.db`、生成 `manifest.json` 校验清单、拷贝前端资源与浏览器端 `opencc-js` 字典模块，并生成应用图标。
+- **GitHub Actions 云端自动打包 (`.github/workflows/build-android.yml`)**：
+  - 云端自动克隆上游 `chinese-poetry/chinese-poetry` 数据仓库、构建并校验 SQLite FTS5 数据库、打包分片资源、编译并签名可直接安装的 Release `.apk`，自动上传至 GitHub Actions Artifacts 与 GitHub Releases。
+
+### 修改 (Changed)
+- **前端离线繁简转换与上游署名 (`public/app.js`, `public/index.html`, `public/styles.css`)**：
+  - 在 Android 离线环境下按需加载本地 `t2cn.js` / `cn2t.js`，支持离线繁体关键词检索与一键繁体阅读转换。
+  - 在页面底部新增上游数据仓库 `chinese-poetry/chinese-poetry` 署名与许可证链接。
+
+---
+
+## [v0.2.0] - 2026-12-12 — 「开卷雅荐」自动推荐首页与默认简体策略
+
+### 新增 (Added)
+- **「开卷雅荐」默认首页 (`public/index.html`, `public/styles.css`, `public/app.js`)**：
+  - 每次打开或刷新页面默认进入「开卷雅荐」，自动居中展示一首完整古诗或宋词（含朱红「诗 / 词」体裁印章、全文排版、导读赏析、词句注释、作者小传与同作者佳作）。
+  - 支持「诗词皆可（诗/词 1:1 均衡抽选）/ 只荐古诗 / 只荐宋词/名词」与「名篇精选 / 全库偶遇」切换，支持快捷键 `R` 换一首、`/` 聚焦搜索。
+  - 本地 `localStorage` 记录最近 30 首已推荐 ID 并传参排除，避免连续打开或刷新出现重复篇目。
+- **智能推荐接口 `/api/recommend` (`server.mjs`)**：
+  - 区分精选诗池（《唐诗三百首》《水墨唐诗》《曹操诗集》《诗经》）、精选词池（《宋词三百首》《南唐二主词》《纳兰性德》《花间集》）及全量《全唐诗》《全宋诗》《全宋词》随机游标池，并自动关联《水墨唐诗》导读赏析。
+
+### 修复与清洗 (Fixed)
+- **上游作者小传重复段落清洗 (`server.mjs` `dedupBioText`)**：
+  - 修复上游 `authors.tang.json` 中部分诗人（如白居易）生平小传被重复拼接多遍的问题，自动按句段归一化去重（白居易小传由 1,413 字精简还原为 352 字）。
+- **固定默认简体加载 (`public/app.js`)**：
+  - 移除 `script` 状态的 `localStorage` 持久化覆盖，确保每次新打开或刷新页面始终自动以**简体中文**展示，仅在当前会话手动点击「繁」时临时切换繁体。
+
+---
+
+## [v0.1.0] - 2026-12-12 — 全量本地 SQLite + FTS5 检索引擎与古典阅读 Web 端
+
+### 新增 (Added)
+- **全量异构数据入库引擎 (`scripts/build-db.mjs`, `scripts/text-utils.mjs`)**：
+  - 解析导入上游 [chinese-poetry/chinese-poetry](https://github.com/chinese-poetry/chinese-poetry) 全部 18 部核心文集（共 **389,696 条**作品记录，去重主库 **345,771 篇**，作者 **13,786 位**）：涵盖《全唐诗》《全宋诗》《全宋词》《唐诗三百首》《宋词三百首》《水墨唐诗》《御定全唐诗》《诗经》《楚辞》《花间集》《南唐二主词》《元曲》《曹操诗集》《纳兰性德》《论语》《四书五经》《幽梦影》及 11 部《蒙学经典》（含《古文观止》《千家诗》《声律启蒙》等）。
+  - 跳过上游仓库中的爬虫错误日志（`全唐诗/error/`）、平仄格律表（`strains/`）与搜索排行缓存（`rank/`），并将选本标签（如 `唐诗三百首`、`五言律诗`）及《水墨唐诗》赏析预融合至主库对应条目，解决同名作品在检索结果中重复刷屏的问题。
+  - 使用 `opencc-js` 在建库期统一转换为简体存入主表，并采用**汉字逐字空格切分 + SQLite FTS5 `unicode61` 无内容索引 (`content=''`)**，解决默认 `trigram` 分词器无法检索单字（如 `月`）与双字词（如 `明月`）的缺陷，实现 39 万篇全库毫秒级单字、短语及多词 `AND` 组合检索。
+- **古典阅读前端与本地 HTTP 服务 (`server.mjs`, `public/*`, `start.bat`)**：
+  - 零第三方后端框架（基于 Node.js 内置 `node:http` + `node:sqlite` 只读模式）。
+  - 提供宣纸、竹青、夜读（暗色）三种古典配色，支持横排与传统右起左行竖排古籍模式（`writing-mode: vertical-rl`）、字号调节、关键词 `<mark>` 安全高亮、意象飞花令快捷检索、名家小传目录、词牌雅集与浏览器本地收藏夹。
+- **自动化验证套件 (`scripts/verify.mjs`)**：
+  - 覆盖全库统计、短语检索、繁体多词组合检索、单字高频检索性能、异构字段（纳兰性德 `para`、诗经 `content`、古文观止多层嵌套 `content`）与作者作品聚合校验。
+
+### 修复与清洗 (Fixed)
+- **异构作者名朝代前缀清洗**：清洗《古文观止》《千家诗》《文字蒙求》等文集中形如 `宋代：范仲淹`、`先秦：左丘明`、`（唐）孟浩然` 及附带生卒年简介的作者字段，统一归一为标准作者名并自动提取对应朝代。

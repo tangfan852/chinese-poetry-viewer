@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Classical Chinese seal border -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M28,28h52v52h-52z"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FCF9F2" />
+    <!-- Stylized classical scroll / character strokes -->
+    <path
+        android:fillColor="#FCF9F2"
+        android:pathData="M37,40h34v4.2h-34zM33,51.8h42v4.2h-42zM38,63.6h32v4.2h-32zM51.8,33h4.4v42h-4.4z" />
+</vector>
