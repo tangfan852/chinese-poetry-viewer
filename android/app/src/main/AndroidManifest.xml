@@ -3,7 +3,7 @@
 
     <!-- 纯离线全量古典诗词应用，无需声明 INTERNET 网络权限 -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

@@ -855,7 +855,7 @@ const insertMeta = db.prepare('INSERT INTO meta_stats (key, value) VALUES (?, ?)
 insertMeta.run('overview', JSON.stringify(overview));
 insertMeta.run('anthology_ids', JSON.stringify(anthologyIds));
 
-db.exec('PRAGMA journal_mode = WAL; PRAGMA optimize;');
+db.exec('PRAGMA journal_mode = DELETE; PRAGMA optimize;');
 db.close();
 
 if (fs.existsSync(DB_PATH)) fs.unlinkSync(DB_PATH);

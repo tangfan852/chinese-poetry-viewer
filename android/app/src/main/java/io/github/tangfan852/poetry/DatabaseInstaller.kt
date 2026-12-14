@@ -1,18 +1,22 @@
 package io.github.tangfan852.poetry
 
 import android.content.Context
+import android.os.StatFs
 import org.json.JSONObject
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.SequenceInputStream
+import java.io.SyncFailedException
 import java.util.Enumeration
 import java.util.zip.GZIPInputStream
 
 object DatabaseInstaller {
+
+    class InsufficientSpaceException(val availableBytes: Long, val requiredBytes: Long) :
+        IOException("Insufficient storage: available=${availableBytes / (1024 * 1024)}MB, required=${requiredBytes / (1024 * 1024)}MB")
 
     fun isInstalled(context: Context): Boolean {
         return try {
@@ -20,9 +24,26 @@ object DatabaseInstaller {
             val version = manifest.optInt("version", 1)
             val totalBytes = manifest.getLong("totalBytes")
             val dbFile = context.getDatabasePath("poetry_v${version}.db")
-            dbFile.exists() && dbFile.length() == totalBytes
+            val readyFile = File(dbFile.parentFile ?: context.filesDir, "poetry_v${version}.ready")
+            dbFile.exists() &&
+                dbFile.length() == totalBytes &&
+                readyFile.exists() &&
+                readyFile.readText(Charsets.UTF_8).trim() == totalBytes.toString()
         } catch (_: Exception) {
             false
+        }
+    }
+
+    fun clearInstalled(context: Context) {
+        try {
+            val probe = context.getDatabasePath("poetry_v1.db")
+            val parentDir = probe.parentFile ?: return
+            parentDir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("poetry_v")) {
+                    f.delete()
+                }
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -41,20 +62,36 @@ object DatabaseInstaller {
 
         val dbFile = context.getDatabasePath("poetry_v${version}.db")
         val parentDir = dbFile.parentFile ?: context.filesDir
-        if (!parentDir.exists()) {
-            parentDir.mkdirs()
+        if (!parentDir.exists() && !parentDir.mkdirs()) {
+            throw IOException("Failed to create database directory: ${parentDir.absolutePath}")
         }
+        val readyFile = File(parentDir, "poetry_v${version}.ready")
 
-        if (dbFile.exists() && dbFile.length() == totalBytes) {
+        if (dbFile.exists() &&
+            dbFile.length() == totalBytes &&
+            readyFile.exists() &&
+            readyFile.readText(Charsets.UTF_8).trim() == totalBytes.toString()
+        ) {
             onProgress(totalBytes, totalBytes)
             return dbFile
         }
 
-        // Remove stale temp or older database versions to save user storage
+        // Remove stale temp, WAL/SHM sidecars, ready markers, or older database versions first
         parentDir.listFiles()?.forEach { f ->
-            if (f.name.startsWith("poetry_v") && f.name != dbFile.name) {
+            if (f.name.startsWith("poetry_v")) {
                 f.delete()
             }
+        }
+
+        // Verify actual available storage before starting extraction (+32 MB safety margin)
+        val requiredBytes = totalBytes + 32L * 1024L * 1024L
+        val availableBytes = try {
+            StatFs(parentDir.absolutePath).availableBytes
+        } catch (_: Exception) {
+            Long.MAX_VALUE
+        }
+        if (availableBytes < requiredBytes) {
+            throw InsufficientSpaceException(availableBytes, requiredBytes)
         }
 
         val tmpFile = File(parentDir, "${dbFile.name}.tmp")
@@ -75,27 +112,30 @@ object DatabaseInstaller {
         var written = 0L
         var lastReportedPercent = -1
 
+        // Write directly to FileOutputStream with a 256 KB buffer so fos remains open during fd.sync()
         SequenceInputStream(partEnum).use { seqIn ->
             GZIPInputStream(seqIn, 65536).use { gzipIn ->
                 FileOutputStream(tmpFile).use { fos ->
-                    BufferedOutputStream(fos, 65536).use { bos ->
-                        val buffer = ByteArray(65536)
-                        while (true) {
-                            val read = gzipIn.read(buffer)
-                            if (read <= 0) break
-                            bos.write(buffer, 0, read)
-                            written += read
-                            if (totalBytes > 0) {
-                                val pct = ((written * 100L) / totalBytes).toInt()
-                                if (pct != lastReportedPercent) {
-                                    lastReportedPercent = pct
-                                    onProgress(written, totalBytes)
-                                }
+                    val buffer = ByteArray(256 * 1024)
+                    while (true) {
+                        val read = gzipIn.read(buffer)
+                        if (read <= 0) break
+                        fos.write(buffer, 0, read)
+                        written += read
+                        if (totalBytes > 0) {
+                            val pct = ((written * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                            if (pct != lastReportedPercent) {
+                                lastReportedPercent = pct
+                                onProgress(written, totalBytes)
                             }
                         }
-                        bos.flush()
                     }
-                    fos.fd.sync()
+                    fos.flush()
+                    try {
+                        fos.fd.sync()
+                    } catch (_: SyncFailedException) {
+                        // Some virtual/FUSE storage layers disallow explicit fsync; flush already completed
+                    }
                 }
             }
         }
@@ -114,6 +154,7 @@ object DatabaseInstaller {
             tmpFile.delete()
         }
 
+        readyFile.writeText(totalBytes.toString(), Charsets.UTF_8)
         onProgress(totalBytes, totalBytes)
         return dbFile
     }
@@ -128,14 +169,18 @@ object DatabaseInstaller {
     private fun copyFile(src: File, dst: File) {
         FileInputStream(src).use { input ->
             FileOutputStream(dst).use { output ->
-                val buf = ByteArray(65536)
+                val buf = ByteArray(256 * 1024)
                 while (true) {
                     val n = input.read(buf)
                     if (n <= 0) break
                     output.write(buf, 0, n)
                 }
                 output.flush()
-                output.fd.sync()
+                try {
+                    output.fd.sync()
+                } catch (_: SyncFailedException) {
+                    // Ignore fsync failure on virtual filesystems
+                }
             }
         }
     }

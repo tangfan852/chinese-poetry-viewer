@@ -4,6 +4,27 @@
 
 ---
 
+## [v1.0.1] - 2026-12-15 — 修复 Android 首次解压 `sync failed` 崩溃并全面排查修复潜在缺陷
+
+### 修复 (Fixed)
+- **核心修复：Android 首次解压抛出 `SyncFailedException: sync failed` (`DatabaseInstaller.kt`)**：
+  - 根因：`BufferedOutputStream(fos).use { ... }` 在块结束关闭 `bos` 时会连锁关闭底层 `FileOutputStream`（`fos`），导致随后调用 `fos.fd.sync()` 在已关闭的文件描述符上触发 `sync failed`。
+  - 修复：改为单层 `FileOutputStream` + 256 KB 缓冲直写，在流未关闭前完成 `flush()` 与容错 `fd.sync()`，并写入 `.ready` 校验标记文件。
+- **修复数据库 `WAL` 模式可能导致安卓端重复解压 (`scripts/build-db.mjs`)**：
+  - 将 `poetry.db` 结束日志模式从 `WAL` 改为 `DELETE`（只读只分发单文件标准模式），防止在手机只读打开时生成 `-wal`/`-shm` 副文件或引起文件长度变动触发重解压。
+- **修复 Android 15 / 16 / 17 强制 Edge-to-Edge 状态栏与导航栏遮挡 (`MainActivity.kt`)**：
+  - 接入 `WindowCompat.setDecorFitsSystemWindows(window, false)` 与 `ViewCompat.setOnApplyWindowInsetsListener` 自动避让状态栏、挖孔区、底部手势条及软键盘（IME），并新增 `AndroidBridge.setThemeMode()` 使系统状态栏/导航栏底色与图标明暗随宣纸 / 竹青 / 夜读主题实时联动。
+- **修复初始化错误提示误报与缺少恢复机制 (`DatabaseInstaller.kt`, `MainActivity.kt`)**：
+  - 解压前使用 `StatFs` 精确校验可用空间，区分“空间不足”与普通 I/O 异常；错误页增加「重试初始化」按钮；数据库损坏时自动清理并重解压一次；为所有 UI 回调增加 `isFinishing || isDestroyed` 保护并修复 WebView 销毁及返回键异步回调竞态。
+- **修复 Android 16/17 16 KB 页对齐与 321 MB 数据库误参与系统云备份 (`build.gradle.kts`, `AndroidManifest.xml`)**：
+  - 显式设置 `packaging.jniLibs.useLegacyPackaging = false` 以保障 `.so` 16 KB 页对齐；将 `android:allowBackup` 设为 `false`，避免系统自动备份尝试上传 321 MB 离线库。
+- **修复移动端竖排古籍左端滚动裁切与窄屏顶栏占位过大 (`public/styles.css`, `public/app.js`)**：
+  - 将竖排容器从 `flex-direction: row-reverse` 改为 `display: block; direction: rtl;` 包裹 `writing-mode: vertical-rl`，解决 Chromium/WebView 下长篇竖排最左侧列滚不到的问题；窄屏下取消顶栏粘性吸顶释放阅读空间，并为 `<dialog>` 增加兼容回退。
+- **修复 CI 固定签名密钥未注入环境变量 (`.github/workflows/build-android.yml`)**：
+  - 补全 `env.ANDROID_KEYSTORE_BASE64` 映射并配置持久个人签名密钥，确保 `v1.0.1` 及后续所有云端构建 APK 证书一致，支持手机端直接覆盖升级保留本地收藏。
+
+---
+
 ## [v1.0.0] - 2026-12-15 — 全量纯离线 Android 客户端与 GitHub Actions 云端打包
 
 ### 新增 (Added)

@@ -1025,11 +1025,13 @@ mark {
 .reader-scroll-area.is-vertical {
   overflow-x: auto;
   overflow-y: hidden;
-  display: flex;
-  flex-direction: row-reverse;
+  display: block;
+  direction: rtl;
 }
 
 .reader-scroll-area.is-vertical .reader-article {
+  display: inline-block;
+  direction: ltr;
   writing-mode: vertical-rl;
   text-orientation: upright;
   max-width: none;
@@ -1266,14 +1268,16 @@ mark {
 .rec-scroll-wrap.is-vertical {
   overflow-x: auto;
   overflow-y: hidden;
-  display: flex;
-  flex-direction: row-reverse;
+  display: block;
+  direction: rtl;
   min-height: 360px;
   max-height: 62vh;
   padding: 12px 8px;
 }
 
 .rec-scroll-wrap.is-vertical .rec-main-body {
+  display: inline-block;
+  direction: ltr;
   writing-mode: vertical-rl;
   text-orientation: upright;
   height: 100%;
@@ -1366,6 +1370,10 @@ button,
 }
 
 @media (max-width: 900px) {
+  .site-header {
+    position: static;
+  }
+
   .workspace-grid {
     grid-template-columns: 1fr;
   }

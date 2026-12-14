@@ -265,6 +265,9 @@ function applyTheme() {
   document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.themeBtn === state.theme);
   });
+  if (IS_ANDROID && typeof window.AndroidBridge?.setThemeMode === 'function') {
+    window.AndroidBridge.setThemeMode(state.theme);
+  }
 }
 
 function applyScriptButtons() {
@@ -845,7 +848,13 @@ function openReaderWithPayload(payload) {
   state.currentReader = payload;
   renderReaderModal();
   const dialog = document.getElementById('reader-dialog');
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
   document.getElementById('reader-scroll-area').scrollTop = 0;
 }
 
