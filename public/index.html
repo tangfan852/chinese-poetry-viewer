@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>中华古典诗词全库 · 本地全量检索馆</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand" id="brand-reset">
+        <span class="seal" aria-hidden="true">诗</span>
+        <div class="brand-text">
+          <h1>中华古典诗词全库</h1>
+          <p class="brand-sub" id="corpus-badge">正在载入典籍统计…</p>
+        </div>
+      </a>
+
+      <nav class="main-nav" aria-label="主功能导航">
+        <button type="button" class="nav-tab is-active" data-view="recommend">开卷雅荐</button>
+        <button type="button" class="nav-tab" data-view="search">典籍检索</button>
+        <button type="button" class="nav-tab" data-view="authors">名家小传</button>
+        <button type="button" class="nav-tab" data-view="rhythmics">词牌雅集</button>
+        <button type="button" class="nav-tab" data-view="bookmarks">
+          我的收藏 <span class="badge-count" id="bookmark-count">0</span>
+        </button>
+      </nav>
+
+      <div class="header-controls">
+        <div class="segmented" role="group" aria-label="繁简切换">
+          <button type="button" class="seg-btn is-active" data-script="simp">简</button>
+          <button type="button" class="seg-btn" data-script="trad">繁</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="阅读主题">
+          <button type="button" class="seg-btn is-active" data-theme-btn="paper">宣纸</button>
+          <button type="button" class="seg-btn" data-theme-btn="celadon">竹青</button>
+          <button type="button" class="seg-btn" data-theme-btn="ink">夜读</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- View: Opening Recommendation (Default Home) -->
+    <section id="view-recommend" class="recommend-view" aria-label="开卷雅荐">
+      <div class="recommend-topbar">
+        <form class="rec-quick-search" id="rec-quick-search-form" role="search">
+          <div class="search-input-wrap">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              id="rec-quick-search-input"
+              autocomplete="off"
+              placeholder="搜诗句、作者、词牌，回车直达 39万篇全库检索（快捷键 /）"
+              aria-label="快速检索诗词"
+            >
+            <kbd class="kbd-hint" title="按 / 键聚焦搜索">/</kbd>
+          </div>
+          <button type="submit" class="outline-btn">全库检索</button>
+        </form>
+
+        <div class="recommend-controls">
+          <div class="segmented" role="group" aria-label="体裁偏好">
+            <button type="button" class="seg-btn is-active" data-rec-genre="any">诗词皆可</button>
+            <button type="button" class="seg-btn" data-rec-genre="shi">只荐古诗</button>
+            <button type="button" class="seg-btn" data-rec-genre="ci">只荐宋词/名词</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="选篇范围">
+            <button type="button" class="seg-btn is-active" data-rec-pool="featured">名篇精选</button>
+            <button type="button" class="seg-btn" data-rec-pool="all">全库偶遇</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="推荐排版">
+            <button type="button" class="seg-btn is-active" data-rec-layout="horizontal">横排</button>
+            <button type="button" class="seg-btn" data-rec-layout="vertical">竖排古籍</button>
+          </div>
+
+          <button type="button" class="primary-btn rec-refresh-btn" id="btn-next-recommend" title="快捷键：R">
+            ↻ 换一首
+          </button>
+        </div>
+      </div>
+
+      <article class="recommend-stage" id="recommend-stage">
+        <div class="rec-scroll-wrap" id="rec-scroll-wrap">
+          <div class="rec-main-body" id="rec-article">
+            <p class="rec-loading">正在为您挑选一首佳作…</p>
+          </div>
+        </div>
+
+        <footer class="recommend-footer">
+          <button type="button" class="outline-btn" id="rec-bookmark-btn">☆ 收藏本篇</button>
+          <button type="button" class="outline-btn" id="rec-copy-btn">复制全文</button>
+          <button type="button" class="outline-btn" id="rec-author-works-btn">查看作者全部作品</button>
+          <button type="button" class="outline-btn" id="rec-enter-search-btn">进入全库分类检索 →</button>
+        </footer>
+
+        <div class="rec-companion" id="rec-companion" hidden></div>
+      </article>
+    </section>
+
+    <!-- Hero Search Section -->
+    <section class="search-hero" id="search-hero" hidden>
+      <form class="search-form" id="search-form" role="search">
+        <div class="search-input-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="search-input"
+            name="q"
+            autocomplete="off"
+            placeholder="搜诗句、标题、作者、词牌，支持繁简通搜与多词空格组合（如：李白 明月 / 长安 秋风）"
+            aria-label="搜索古典诗词"
+          >
+          <kbd class="kbd-hint" title="按 / 键聚焦搜索">/</kbd>
+          <button type="button" class="clear-btn" id="clear-search-btn" hidden aria-label="清空搜索">✕</button>
+        </div>
+        <button type="submit" class="primary-btn" id="search-submit-btn">检 索</button>
+      </form>
+
+      <div class="search-meta-bar">
+        <div class="scope-group" role="group" aria-label="检索范围">
+          <span class="meta-label">范围：</span>
+          <button type="button" class="scope-btn is-active" data-scope="all">全文</button>
+          <button type="button" class="scope-btn" data-scope="body">正文</button>
+          <button type="button" class="scope-btn" data-scope="title">标题</button>
+          <button type="button" class="scope-btn" data-scope="author">作者</button>
+          <button type="button" class="scope-btn" data-scope="rhythmic">词牌</button>
+        </div>
+
+        <label class="toggle-check">
+          <input type="checkbox" id="include-editions-toggle">
+          <span>含别本/选本（如御定全唐诗）</span>
+        </label>
+      </div>
+
+      <div class="imagery-row">
+        <span class="meta-label">意象飞花：</span>
+        <div class="imagery-chips" id="imagery-chips"></div>
+      </div>
+    </section>
+
+    <!-- View: Search & Browse -->
+    <section id="view-search" class="workspace-grid" hidden>
+      <aside class="sidebar" aria-label="分类筛选">
+        <div class="sidebar-card">
+          <h2 class="sidebar-title">随机赏读</h2>
+          <div class="random-actions">
+            <button type="button" class="outline-btn" id="btn-random-featured">名篇随机</button>
+            <button type="button" class="outline-btn" id="btn-random-all">全库盲盒</button>
+          </div>
+        </div>
+
+        <div class="sidebar-card">
+          <h2 class="sidebar-title">朝代分期</h2>
+          <ul class="filter-list" id="dynasty-list"></ul>
+        </div>
+
+        <div class="sidebar-card">
+          <h2 class="sidebar-title">典籍文库</h2>
+          <div id="collection-groups"></div>
+        </div>
+      </aside>
+
+      <div class="content-area">
+        <!-- Featured Poem Card -->
+        <article class="featured-card" id="featured-card" hidden>
+          <div class="featured-header">
+            <span class="featured-kicker">今日一吟 · 经典选读</span>
+            <div class="featured-actions">
+              <button type="button" class="ghost-btn" id="btn-refresh-featured">换一首</button>
+              <button type="button" class="ghost-btn" id="btn-open-featured">展开精读</button>
+            </div>
+          </div>
+          <div id="featured-body"></div>
+        </article>
+
+        <!-- Author Bio Banner -->
+        <article class="author-banner" id="author-banner" hidden></article>
+
+        <!-- Results Status Bar -->
+        <div class="results-bar">
+          <div class="active-chips" id="active-chips"></div>
+          <div class="result-stats" id="result-stats">正在检索…</div>
+        </div>
+
+        <!-- Poem Results List -->
+        <div class="poem-grid" id="poem-grid"></div>
+
+        <!-- Pagination -->
+        <nav class="pagination" id="pagination" aria-label="分页导航"></nav>
+      </div>
+    </section>
+
+    <!-- View: Authors Directory -->
+    <section id="view-authors" class="directory-view" hidden>
+      <div class="directory-toolbar">
+        <div class="directory-search-box">
+          <input type="search" id="author-filter-input" placeholder="按诗人/词人名号筛选（如：李白、苏轼、李清照）…">
+          <select id="author-dynasty-select" aria-label="按朝代筛选作者">
+            <option value="">全部朝代</option>
+          </select>
+          <label class="toggle-check">
+            <input type="checkbox" id="author-bio-only" checked>
+            <span>仅看有小传</span>
+          </label>
+        </div>
+        <div class="result-stats" id="author-stats"></div>
+      </div>
+      <div class="author-grid" id="author-grid"></div>
+      <nav class="pagination" id="author-pagination" aria-label="作者分页"></nav>
+    </section>
+
+    <!-- View: Rhythmics Directory -->
+    <section id="view-rhythmics" class="directory-view" hidden>
+      <div class="directory-toolbar">
+        <div>
+          <h2 class="section-heading">宋词 · 五代词 · 元曲常用牌名</h2>
+          <p class="section-desc">点击任意词牌 / 曲牌，即可检索该牌名下全部传世作品</p>
+        </div>
+      </div>
+      <div class="rhythmic-grid" id="rhythmic-grid"></div>
+    </section>
+
+    <!-- View: Bookmarks -->
+    <section id="view-bookmarks" class="directory-view" hidden>
+      <div class="directory-toolbar">
+        <div>
+          <h2 class="section-heading">我的本地收藏夹</h2>
+          <p class="section-desc">收藏记录保存在当前浏览器本地，不上传任何网络数据</p>
+        </div>
+        <button type="button" class="outline-btn" id="btn-clear-bookmarks">清空收藏</button>
+      </div>
+      <div class="poem-grid" id="bookmark-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      古典诗词与典籍数据源自开源仓库
+      <a href="https://github.com/chinese-poetry/chinese-poetry" target="_blank" rel="noopener noreferrer">chinese-poetry/chinese-poetry</a>
+      （MIT 许可证）· 本地全量离线检索引擎驱动
+    </p>
+  </footer>
+
+  <!-- Immersive Reader Modal (<dialog>) -->
+  <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
+    <div class="reader-shell">
+      <div class="reader-toolbar">
+        <div class="reader-tool-left">
+          <div class="segmented" role="group" aria-label="排版方向">
+            <button type="button" class="seg-btn is-active" data-layout="horizontal">横排</button>
+            <button type="button" class="seg-btn" data-layout="vertical">竖排古籍</button>
+          </div>
+          <div class="segmented" role="group" aria-label="字号调节">
+            <button type="button" class="seg-btn" id="font-dec-btn" aria-label="减小字号">A-</button>
+            <button type="button" class="seg-btn" id="font-reset-btn" aria-label="默认字号">A</button>
+            <button type="button" class="seg-btn" id="font-inc-btn" aria-label="增大字号">A+</button>
+          </div>
+        </div>
+        <div class="reader-tool-right">
+          <button type="button" class="outline-btn" id="reader-copy-btn">复制全文</button>
+          <button type="button" class="outline-btn" id="reader-bookmark-btn">☆ 收藏</button>
+          <button type="button" class="close-btn" id="reader-close-btn" aria-label="关闭阅读窗口">✕</button>
+        </div>
+      </div>
+
+      <div class="reader-scroll-area" id="reader-scroll-area">
+        <article class="reader-article" id="reader-article"></article>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
