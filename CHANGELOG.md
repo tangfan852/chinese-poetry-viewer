@@ -4,6 +4,14 @@
 
 ---
 
+## [Unreleased]
+
+### 修改 (Changed)
+- **GitHub 云端打包安装包文件名附带版本号 (`.github/workflows/build-android.yml`)**：
+  - 将 Release 与 Actions Artifact 产物文件名由固定 `chinese-poetry-offline-full.apk` 改为 `chinese-poetry-offline-full-<版本号>.apk`（如 `chinese-poetry-offline-full-v1.0.2.apk`），优先取 `v*` 标签或手动传入的 `release_tag`，在普通分支构建时自动读取 `android/app/build.gradle.kts` 中的 `versionName`。
+
+---
+
 ## [v1.0.1] - 2026-12-15 — 修复 Android 首次解压 `sync failed` 崩溃并全面排查修复潜在缺陷
 
 ### 修复 (Fixed)
