@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- 纯离线全量古典诗词应用，无需声明 INTERNET 网络权限 -->
+    <!-- 39万首诗词与全文检索均在本地纯离线运行；INTERNET 仅在用户主动点击「检查更新」时请求 GitHub Releases -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

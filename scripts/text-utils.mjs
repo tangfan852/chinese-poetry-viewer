@@ -1,42 +1,52 @@
-import * as OpenCC from 'opencc-js';
+import { createRequire } from 'node:module';
 
-const convertT2S = OpenCC.Converter({ from: 't', to: 'cn' });
-const convertS2T = OpenCC.Converter({ from: 'cn', to: 't' });
+const require = createRequire(import.meta.url);
+let convertT2S = null;
+let convertS2T = null;
+
+function getT2S() {
+  if (!convertT2S) {
+    const OpenCC = require('opencc-js');
+    convertT2S = OpenCC.Converter({ from: 't', to: 'cn' });
+  }
+  return convertT2S;
+}
+
+function getS2T() {
+  if (!convertS2T) {
+    const OpenCC = require('opencc-js');
+    convertS2T = OpenCC.Converter({ from: 'cn', to: 't' });
+  }
+  return convertS2T;
+}
 
 export function toSimp(str) {
   if (!str) return '';
-  return convertT2S(String(str));
+  const s = String(str);
+  // Pure ASCII needs no OpenCC dictionary initialization
+  if (/^[\x00-\x7f]*$/.test(s)) return s;
+  return getT2S()(s);
 }
 
 export function toTrad(str) {
   if (!str) return '';
-  return convertS2T(String(str));
+  const s = String(str);
+  if (/^[\x00-\x7f]*$/.test(s)) return s;
+  return getS2T()(s);
 }
 
-/**
- * Clean and normalize author names to Simplified Chinese.
- * Strips dynasty prefixes like "（唐）孟浩然" and biographical tails like "王筠（1784-1854）...".
- */
 export function cleanAuthorName(raw) {
   if (!raw) return '佚名';
-  let s = String(raw).trim();
-  if (!s) return '佚名';
-  // Strip leading dynasty marker such as （唐） or (宋)
-  s = s.replace(/^[（(][^）)]{1,12}[）)]\s*/, '');
-  // Strip leading dynasty prefix with colon such as "宋代：" or "先秦："
-  s = s.replace(/^[^：:]{1,8}[：:]\s*/, '');
-  // Strip trailing parenthetical bio notes if present (e.g., 王筠（1784-1854）...)
-  s = s.replace(/[（(][^）)]*\d{3,4}[^）)]*[）)].*$/, '').trim();
-  // Remove trailing punctuation if any
-  s = s.replace(/[，。、；：]+$/, '').trim();
-  if (!s) return '佚名';
-  return toSimp(s);
+  const s = String(raw)
+    .trim()
+    .replace(/^[（(][^）)]{1,12}[）)]\s*/, '')
+    .replace(/^[^：:]{1,8}[：:]\s*/, '')
+    .replace(/[（(][^）)]*\d{3,4}[^）)]*[）)].*$/, '')
+    .replace(/[，。、；：]+$/, '')
+    .trim();
+  return s ? toSimp(s) : '佚名';
 }
 
-/**
- * Segment Simplified Chinese text so SQLite FTS5 unicode61 indexes every Han character individually.
- * Preserves ASCII/alphanumeric words as tokens and replaces punctuation with spaces.
- */
 export function segmentForFts(simplifiedStr) {
   if (!simplifiedStr) return '';
   return String(simplifiedStr)
@@ -53,15 +63,9 @@ const SCOPE_PREFIX = {
   body: 'body_seg',
 };
 
-/**
- * Build an FTS5 MATCH query from user input.
- * Supports multi-term AND queries, single-char matching, and Traditional/Simplified normalization.
- */
 export function buildFtsQuery(rawQuery, scope = 'all') {
   const cleaned = toSimp(String(rawQuery || '').trim());
-  if (!cleaned) {
-    return { matchExpr: '', termsSimp: [], isSingleChar: false };
-  }
+  if (!cleaned) return { matchExpr: '', termsSimp: [], isSingleChar: false };
 
   const rawTerms = cleaned
     .split(/[\s,，。；;、·/｜|]+/)
@@ -75,20 +79,15 @@ export function buildFtsQuery(rawQuery, scope = 'all') {
   let totalTokens = 0;
 
   for (const term of rawTerms) {
-    const seg = segmentForFts(term);
-    if (!seg) continue;
-    const tokens = seg.split(' ').filter(Boolean);
+    const tokens = segmentForFts(term)
+      .split(' ')
+      .map((t) => t.replace(/"/g, ''))
+      .filter(Boolean);
     if (tokens.length === 0) continue;
 
     totalTokens += tokens.length;
     termsSimp.push(term.replace(/"/g, ''));
-
-    const safeTokens = tokens.map((t) => t.replace(/"/g, ''));
-    if (safeTokens.length === 1) {
-      exprs.push(`${prefix}"${safeTokens[0]}"`);
-    } else {
-      exprs.push(`${prefix}"${safeTokens.join(' ')}"`);
-    }
+    exprs.push(`${prefix}"${tokens.join(' ')}"`);
   }
 
   return {

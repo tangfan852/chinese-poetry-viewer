@@ -13,7 +13,7 @@
         <span class="seal" aria-hidden="true">诗</span>
         <div class="brand-text">
           <h1>中华古典诗词全库</h1>
-          <p class="brand-sub" id="corpus-badge">正在载入典籍统计…</p>
+          <p class="brand-sub" id="corpus-badge">全量离线典籍检索引擎</p>
         </div>
       </a>
 
@@ -38,6 +38,10 @@
           <button type="button" class="seg-btn" data-theme-btn="celadon">竹青</button>
           <button type="button" class="seg-btn" data-theme-btn="ink">夜读</button>
         </div>
+
+        <button type="button" class="update-btn" id="btn-open-update" title="检查新版本或前往 GitHub 发布页">
+          更新<span class="ver-tag" id="header-ver-tag"></span>
+        </button>
       </div>
     </div>
   </header>
@@ -45,7 +49,7 @@
   <main class="page-shell">
     <!-- View: Opening Recommendation (Default Home) -->
     <section id="view-recommend" class="recommend-view" aria-label="开卷雅荐">
-      <div class="recommend-topbar">
+      <div class="recommend-topbar surface-card">
         <form class="rec-quick-search" id="rec-quick-search-form" role="search">
           <div class="search-input-wrap">
             <span class="search-icon" aria-hidden="true">⌕</span>
@@ -84,11 +88,9 @@
         </div>
       </div>
 
-      <article class="recommend-stage" id="recommend-stage">
+      <article class="recommend-stage surface-card" id="recommend-stage">
         <div class="rec-scroll-wrap" id="rec-scroll-wrap">
-          <div class="rec-main-body" id="rec-article">
-            <p class="rec-loading">正在为您挑选一首佳作…</p>
-          </div>
+          <div class="rec-main-body" id="rec-article"></div>
         </div>
 
         <footer class="recommend-footer">
@@ -103,7 +105,7 @@
     </section>
 
     <!-- Hero Search Section -->
-    <section class="search-hero" id="search-hero" hidden>
+    <section class="search-hero surface-card" id="search-hero" hidden>
       <form class="search-form" id="search-form" role="search">
         <div class="search-input-wrap">
           <span class="search-icon" aria-hidden="true">⌕</span>
@@ -112,7 +114,7 @@
             id="search-input"
             name="q"
             autocomplete="off"
-            placeholder="搜诗句、标题、作者、词牌，支持繁简通搜与多词空格组合（如：李白 明月 / 长安 秋风）"
+            placeholder="搜诗句、标题、作者、词牌，支持繁简通搜与多词空格组合（如：李白 明月）"
             aria-label="搜索古典诗词"
           >
           <kbd class="kbd-hint" title="按 / 键聚焦搜索">/</kbd>
@@ -153,7 +155,7 @@
           </summary>
 
           <div class="filter-drawer-body">
-            <div class="sidebar-card">
+            <div class="sidebar-card surface-card">
               <div class="sidebar-title">随机赏读</div>
               <div class="random-actions">
                 <button type="button" class="outline-btn" id="btn-random-featured">名篇随机</button>
@@ -161,12 +163,12 @@
               </div>
             </div>
 
-            <details class="sidebar-card sidebar-accordion" open>
+            <details class="sidebar-card surface-card sidebar-accordion" open>
               <summary class="sidebar-title">朝代分期</summary>
               <ul class="filter-list" id="dynasty-list"></ul>
             </details>
 
-            <details class="sidebar-card sidebar-accordion" open>
+            <details class="sidebar-card surface-card sidebar-accordion" open>
               <summary class="sidebar-title">典籍文库</summary>
               <div id="collection-groups"></div>
             </details>
@@ -175,8 +177,7 @@
       </aside>
 
       <div class="content-area">
-        <!-- Featured Poem Card -->
-        <article class="featured-card" id="featured-card" hidden>
+        <article class="featured-card surface-card" id="featured-card" hidden>
           <div class="featured-header">
             <span class="featured-kicker">今日一吟 · 经典选读</span>
             <div class="featured-actions">
@@ -187,26 +188,21 @@
           <div id="featured-body"></div>
         </article>
 
-        <!-- Author Bio Banner -->
-        <article class="author-banner" id="author-banner" hidden></article>
+        <article class="author-banner surface-card" id="author-banner" hidden></article>
 
-        <!-- Results Status Bar -->
         <div class="results-bar">
           <div class="active-chips" id="active-chips"></div>
-          <div class="result-stats" id="result-stats">正在检索…</div>
+          <div class="result-stats" id="result-stats"></div>
         </div>
 
-        <!-- Poem Results List -->
         <div class="poem-grid" id="poem-grid"></div>
-
-        <!-- Pagination -->
         <nav class="pagination" id="pagination" aria-label="分页导航"></nav>
       </div>
     </section>
 
     <!-- View: Authors Directory -->
     <section id="view-authors" class="directory-view" hidden>
-      <div class="directory-toolbar">
+      <div class="directory-toolbar surface-card">
         <div class="directory-search-box">
           <input type="search" id="author-filter-input" placeholder="按诗人/词人名号筛选（如：李白、苏轼、李清照）…">
           <select id="author-dynasty-select" aria-label="按朝代筛选作者">
@@ -225,7 +221,7 @@
 
     <!-- View: Rhythmics Directory -->
     <section id="view-rhythmics" class="directory-view" hidden>
-      <div class="directory-toolbar">
+      <div class="directory-toolbar surface-card">
         <div>
           <h2 class="section-heading">宋词 · 五代词 · 元曲常用牌名</h2>
           <p class="section-desc">点击任意词牌 / 曲牌，即可检索该牌名下全部传世作品</p>
@@ -236,10 +232,10 @@
 
     <!-- View: Bookmarks -->
     <section id="view-bookmarks" class="directory-view" hidden>
-      <div class="directory-toolbar">
+      <div class="directory-toolbar surface-card">
         <div>
           <h2 class="section-heading">我的本地收藏夹</h2>
-          <p class="section-desc">收藏记录保存在当前浏览器本地，不上传任何网络数据</p>
+          <p class="section-desc">收藏记录保存在当前设备本地，不上传任何网络数据</p>
         </div>
         <button type="button" class="outline-btn" id="btn-clear-bookmarks">清空收藏</button>
       </div>
@@ -249,20 +245,22 @@
 
   <footer class="site-footer">
     <p>
-      古典诗词与典籍数据源自开源仓库
-      <a href="https://github.com/chinese-poetry/chinese-poetry" target="_blank" rel="noopener noreferrer">chinese-poetry/chinese-poetry</a>
-      （MIT 许可证）· 本地全量离线检索引擎驱动
+      古典诗词数据源自开源仓库
+      <a href="https://github.com/chinese-poetry/chinese-poetry" data-ext-link target="_blank" rel="noopener noreferrer">chinese-poetry/chinese-poetry</a>（MIT）
+      · 软件仓库与安装包下载：
+      <a href="https://github.com/tangfan852/chinese-poetry-viewer/releases" data-ext-link target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+      <button type="button" class="link-btn" id="footer-check-update">检查更新</button>
     </p>
   </footer>
 
-  <!-- Immersive Reader Modal (<dialog>) -->
-  <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
+  <!-- Immersive Reader Modal -->
+  <dialog id="reader-dialog" class="reader-dialog" closedby="any" aria-labelledby="reader-title">
     <div class="reader-shell">
       <div class="reader-toolbar">
         <div class="reader-tool-left">
           <div class="segmented" role="group" aria-label="排版方向">
             <button type="button" class="seg-btn is-active" data-layout="horizontal">横排</button>
-            <button type="button" class="seg-btn" data-layout="vertical">竖排古籍</button>
+            <button type="button" class="seg-btn" data-layout="vertical">竖排</button>
           </div>
           <div class="segmented" role="group" aria-label="字号调节">
             <button type="button" class="seg-btn" id="font-dec-btn" aria-label="减小字号">A-</button>
@@ -273,7 +271,9 @@
         <div class="reader-tool-right">
           <button type="button" class="outline-btn" id="reader-copy-btn">复制全文</button>
           <button type="button" class="outline-btn" id="reader-bookmark-btn">☆ 收藏</button>
-          <button type="button" class="close-btn" id="reader-close-btn" aria-label="关闭阅读窗口">✕</button>
+          <form method="dialog" class="inline-form">
+            <button type="submit" class="close-btn" id="reader-close-btn" aria-label="关闭阅读窗口">✕</button>
+          </form>
         </div>
       </div>
 
@@ -283,8 +283,52 @@
     </div>
   </dialog>
 
+  <!-- Version Update & GitHub Releases Dialog -->
+  <dialog id="update-dialog" class="update-dialog" closedby="any" aria-labelledby="update-dialog-title">
+    <div class="update-shell">
+      <div class="update-header">
+        <h1 class="update-heading" id="update-dialog-title">版本检查与更新下载</h1>
+        <form method="dialog" class="inline-form">
+          <button type="submit" class="close-btn" aria-label="关闭更新窗口">✕</button>
+        </form>
+      </div>
+
+      <div class="update-body">
+        <div class="update-meta-row">
+          <span>当前版本：<strong id="update-current-ver">v1.0.3</strong></span>
+          <span class="update-status-pill" id="update-status-pill">待检查</span>
+        </div>
+
+        <div class="update-detail-box" id="update-detail-box">
+          点击下方「检查最新版本」可在线对比 GitHub 最新发版并一键直链下载新版 APK，或直接打开 GitHub 发布页查看所有历史版本。
+        </div>
+
+        <div class="update-actions">
+          <a
+            href="https://github.com/tangfan852/chinese-poetry-viewer/releases/latest"
+            class="primary-btn action-link-btn"
+            id="btn-direct-apk"
+            data-ext-link
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+          >⬇ 直接下载新版 APK</a>
+          <a
+            href="https://github.com/tangfan852/chinese-poetry-viewer/releases"
+            class="outline-btn action-link-btn"
+            id="btn-open-releases"
+            data-ext-link
+            target="_blank"
+            rel="noopener noreferrer"
+          >↗ 打开 GitHub 发布界面</a>
+          <button type="button" class="outline-btn" id="btn-recheck-update">↻ 检查最新版本</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="/app.js"></script>
+  <script src="/app.js" defer></script>
 </body>
 </html>
