@@ -163,6 +163,8 @@ mark {
   border-radius: 8px;
   font-size: 0.95rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s, color 0.15s, border-color 0.15s;
 }
 
@@ -211,6 +213,8 @@ mark {
   border-radius: 6px;
   font-size: 0.85rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
   font-family: system-ui, -apple-system, sans-serif;
 }
 
@@ -305,11 +309,13 @@ mark {
   border: none;
   background: var(--accent);
   color: #fff;
-  padding: 0 24px;
+  padding: 0 22px;
+  min-height: 38px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0.1em;
+  font-size: 0.96rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
   transition: filter 0.15s;
   flex-shrink: 0;
 }
@@ -326,6 +332,7 @@ mark {
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 0.85rem;
+  white-space: nowrap;
   font-family: system-ui, -apple-system, sans-serif;
   transition: background-color 0.15s, border-color 0.15s;
 }
@@ -367,6 +374,8 @@ mark {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.82rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .scope-btn.is-active {
@@ -409,6 +418,8 @@ mark {
   padding: 2px 11px;
   border-radius: 999px;
   font-size: 0.84rem;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
@@ -427,6 +438,14 @@ mark {
 }
 
 .sidebar {
+  min-width: 0;
+}
+
+.filter-drawer-summary {
+  display: none;
+}
+
+.filter-drawer-body {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -443,10 +462,41 @@ mark {
 .sidebar-title {
   margin: 0 0 10px;
   font-size: 0.95rem;
+  font-weight: 700;
   color: var(--accent);
   border-bottom: 1px solid var(--border);
   padding-bottom: 6px;
   letter-spacing: 0.05em;
+}
+
+.sidebar-accordion > summary.sidebar-title {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.sidebar-accordion > summary.sidebar-title::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-accordion > summary.sidebar-title::after {
+  content: "▾";
+  font-size: 0.82rem;
+  color: var(--text-faint);
+  transition: transform 0.15s ease;
+}
+
+.sidebar-accordion:not([open]) > summary.sidebar-title {
+  margin-bottom: 0;
+  border-bottom-color: transparent;
+  padding-bottom: 0;
+}
+
+.sidebar-accordion:not([open]) > summary.sidebar-title::after {
+  transform: rotate(-90deg);
 }
 
 .random-actions {
@@ -565,6 +615,7 @@ mark {
 
 .featured-verses p {
   margin: 0 0 4px;
+  text-wrap: balance;
 }
 
 /* Author Banner */
@@ -635,7 +686,7 @@ mark {
 /* Poem Grid */
 .poem-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 14px;
 }
 
@@ -814,7 +865,7 @@ mark {
 }
 
 .directory-search-box input {
-  min-width: 260px;
+  min-width: min(100%, 220px);
   flex: 1;
   max-width: 420px;
   padding: 8px 12px;
@@ -844,7 +895,7 @@ mark {
 
 .author-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 14px;
 }
 
@@ -889,7 +940,7 @@ mark {
 
 .rhythmic-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 10px;
 }
 
@@ -911,9 +962,10 @@ mark {
 
 /* Reader Dialog */
 .reader-dialog {
-  width: min(920px, 94vw);
-  max-width: 94vw;
-  height: min(86vh, 860px);
+  width: min(920px, 96vw);
+  max-width: 96vw;
+  height: min(88vh, 860px);
+  height: min(88dvh, 860px);
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -968,9 +1020,19 @@ mark {
 
 .reader-scroll-area {
   flex: 1;
+  width: 100%;
+  container-type: inline-size;
   overflow: auto;
   padding: 28px 32px;
-  --reader-font-size: 1.25rem;
+  --reader-scale: 1.25;
+  --reader-base: clamp(0.75rem, 0.38rem + 1.58vw, 1rem);
+  --reader-font-size: calc(var(--reader-base) * var(--reader-scale));
+}
+
+@supports (font-size: 1cqi) {
+  .reader-scroll-area {
+    --reader-base: clamp(0.74rem, 3.76cqi, 1rem);
+  }
 }
 
 .reader-article {
@@ -987,8 +1049,9 @@ mark {
 
 .reader-title {
   margin: 0 0 10px;
-  font-size: calc(var(--reader-font-size) * 1.45);
+  font-size: calc(var(--reader-font-size) * 1.38);
   line-height: 1.35;
+  text-wrap: balance;
 }
 
 .reader-byline {
@@ -1019,6 +1082,10 @@ mark {
 
 .reader-verses p {
   margin: 0 0 8px;
+}
+
+.reader-verses:not(.is-prose) p {
+  text-wrap: balance;
 }
 
 /* Vertical Ancient Book Mode */
@@ -1184,10 +1251,12 @@ mark {
 }
 
 .recommend-stage {
+  width: 100%;
+  container-type: inline-size;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 36px 40px 28px;
+  padding: 34px 36px 26px;
   box-shadow: var(--shadow);
   position: relative;
   outline: 1px solid var(--rule-line);
@@ -1222,10 +1291,11 @@ mark {
 
 .rec-title {
   margin: 14px 0 8px;
-  font-size: 1.85rem;
+  font-size: clamp(1.22rem, 0.7rem + 2.5vw, 1.85rem);
   text-align: center;
   line-height: 1.35;
   letter-spacing: 0.04em;
+  text-wrap: balance;
 }
 
 .rec-byline {
@@ -1235,19 +1305,44 @@ mark {
   flex-wrap: wrap;
   gap: 10px;
   color: var(--text-muted);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
 }
 
 .rec-verses {
-  margin: 24px auto;
-  font-size: 1.3rem;
-  line-height: 2.15;
+  margin: 22px auto;
+  font-size: clamp(0.88rem, 0.44rem + 1.98vw, 1.3rem);
+  line-height: 2.08;
   text-align: center;
-  max-width: 660px;
+  max-width: 680px;
+}
+
+@supports (font-size: 1cqi) {
+  .rec-title {
+    font-size: clamp(1.22rem, 6cqi, 1.85rem);
+  }
+
+  .rec-verses {
+    font-size: clamp(0.88rem, 4.7cqi, 1.3rem);
+  }
 }
 
 .rec-verses p {
   margin: 0 0 10px;
+}
+
+.rec-verses:not(.is-prose) p,
+.reader-verses:not(.is-prose) p,
+.featured-verses p {
+  text-wrap: balance;
+}
+
+.verse-seg {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.is-vertical .verse-seg {
+  display: inline;
 }
 
 .rec-verses.is-prose {
@@ -1270,8 +1365,9 @@ mark {
   overflow-y: hidden;
   display: block;
   direction: rtl;
-  min-height: 360px;
+  min-height: 340px;
   max-height: 62vh;
+  max-height: 62dvh;
   padding: 12px 8px;
 }
 
@@ -1369,6 +1465,33 @@ button,
   display: none !important;
 }
 
+@media (max-width: 960px) {
+  .header-inner {
+    padding: 10px 14px;
+    gap: 8px 10px;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+    padding-bottom: 2px;
+  }
+
+  .main-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-tab {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 5px 10px;
+    font-size: 0.88rem;
+  }
+}
+
 @media (max-width: 900px) {
   .site-header {
     position: static;
@@ -1376,42 +1499,362 @@ button,
 
   .workspace-grid {
     grid-template-columns: 1fr;
-  }
-
-  .header-inner {
-    padding: 10px 16px;
+    gap: 12px;
   }
 
   .page-shell {
-    padding: 14px 16px 48px;
+    padding: 12px 14px 44px;
   }
 
-  .search-form,
-  .rec-quick-search {
-    flex-direction: column;
+  .kbd-hint {
+    display: none;
   }
 
-  .primary-btn {
-    padding: 10px;
+  .search-input-wrap input,
+  .rec-quick-search .search-input-wrap input {
+    padding: 9px 34px 9px 36px;
+    font-size: 0.94rem;
+  }
+
+  .search-hero {
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+
+  .search-meta-bar {
+    margin-top: 8px;
+    gap: 8px;
+  }
+
+  .imagery-row {
+    margin-top: 8px;
+    padding-top: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .imagery-row .meta-label {
+    flex-shrink: 0;
+  }
+
+  .imagery-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .imagery-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Collapsible mobile filter drawer */
+  .filter-drawer {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+
+  .filter-drawer-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 14px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 0.86rem;
+  }
+
+  .filter-drawer-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .filter-drawer-title {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .filter-drawer-state {
+    flex-shrink: 0;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .filter-drawer-state::after {
+    content: " ▾";
+  }
+
+  .filter-drawer[open] .filter-drawer-state::after {
+    content: " ▴";
+  }
+
+  .filter-drawer-body {
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border);
+    gap: 10px;
+  }
+
+  .filter-drawer-body .sidebar-card {
+    box-shadow: none;
+    padding: 10px 12px;
+    background: var(--bg);
+  }
+
+  #dynasty-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 4px;
+  }
+
+  #collection-groups .filter-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 4px;
+  }
+
+  .filter-item-btn {
+    padding: 5px 7px;
+    font-size: 0.83rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
   }
 
   .recommend-stage {
-    padding: 24px 18px;
-  }
-
-  .rec-title {
-    font-size: 1.5rem;
-  }
-
-  .rec-verses {
-    font-size: 1.15rem;
-  }
-
-  .poem-grid {
-    grid-template-columns: 1fr;
+    padding: 22px 16px 20px;
+    outline-offset: -7px;
   }
 
   .reader-scroll-area {
-    padding: 18px 16px;
+    padding: 18px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-inner {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .seal {
+    width: 26px;
+    height: 26px;
+    font-size: 0.92rem;
+    border-radius: 5px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand-text h1 {
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+  }
+
+  .brand-sub,
+  .desktop-hint {
+    display: none;
+  }
+
+  .header-controls {
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .segmented {
+    padding: 2px;
+    gap: 1px;
+  }
+
+  .seg-btn {
+    padding: 2px 6px;
+    font-size: 0.75rem;
+  }
+
+  .header-controls .seg-btn {
+    padding: 2px 5px;
+    font-size: 0.73rem;
+  }
+
+  .nav-tab {
+    padding: 4px 5px;
+    font-size: 0.79rem;
+    border-radius: 6px;
+  }
+
+  .badge-count {
+    margin-left: 2px;
+    padding: 0 4px;
+    font-size: 0.68rem;
+  }
+
+  .page-shell {
+    padding: 8px 10px 36px;
+  }
+
+  .search-hero {
+    padding: 10px 10px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+  }
+
+  .search-input-wrap input,
+  .rec-quick-search .search-input-wrap input {
+    padding: 7px 30px 7px 32px;
+    font-size: 0.9rem;
+    border-radius: 8px;
+  }
+
+  .search-icon {
+    left: 10px;
+    font-size: 1rem;
+  }
+
+  .search-meta-bar {
+    margin-top: 7px;
+    gap: 4px 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .search-meta-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scope-group {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .scope-group .meta-label {
+    display: none;
+  }
+
+  .scope-btn {
+    padding: 2px 8px;
+    font-size: 0.76rem;
+  }
+
+  .toggle-check {
+    font-size: 0.76rem;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .imagery-row.is-compact-hidden {
+    display: none;
+  }
+
+  .workspace-grid {
+    gap: 8px;
+  }
+
+  .filter-drawer-summary {
+    padding: 7px 11px;
+    font-size: 0.82rem;
+  }
+
+  .content-area {
+    gap: 10px;
+  }
+
+  .results-bar {
+    gap: 6px;
+  }
+
+  .recommend-view {
+    gap: 10px;
+  }
+
+  .recommend-topbar {
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .rec-quick-search,
+  .search-form {
+    gap: 8px;
+  }
+
+  .primary-btn {
+    padding: 0 14px;
+    min-height: 36px;
+    font-size: 0.88rem;
+    letter-spacing: 0.04em;
+  }
+
+  .recommend-controls {
+    gap: 6px;
+  }
+
+  .rec-refresh-btn {
+    padding: 4px 12px;
+    min-height: 30px;
+    font-size: 0.82rem;
+  }
+
+  .recommend-stage {
+    padding: 18px 12px 16px;
+    border-radius: 14px;
+    outline-offset: -6px;
+  }
+
+  .rec-title {
+    margin: 10px 0 6px;
+  }
+
+  .rec-byline {
+    font-size: 0.88rem;
+    gap: 6px;
+  }
+
+  .rec-verses {
+    margin: 16px auto;
+  }
+
+  .rec-verses p {
+    margin: 0 0 8px;
+  }
+
+  .recommend-footer {
+    margin-top: 14px;
+    padding-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .recommend-footer .outline-btn {
+    text-align: center;
+    padding: 7px 6px;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .poem-card {
+    padding: 13px 14px;
+  }
+
+  .reader-toolbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .reader-scroll-area {
+    padding: 16px 12px;
   }
 }

@@ -4,11 +4,19 @@
 
 ---
 
-## [Unreleased]
+## [v1.0.2] - 2026-12-16 — 多分辨率自适应排版、消除诗句末字换行与移动端检索首屏直达
 
-### 修改 (Changed)
+### 修复与优化 (Fixed & Improved)
+- **修复手机端顶部导航与按钮文字被挤压成竖排、占用大量画面的问题 (`public/styles.css`, `public/index.html`)**：
+  - 为导航标签（`开卷雅荐`、`典籍检索` 等）及所有分段切换按钮统一锁定单行不折行（`white-space: nowrap`），窄屏下将顶栏压缩为「标题 + 繁简/主题」与「单行五标签」两行紧凑布局（360px 视口下顶栏高度由约 250px 降至 `83px`），快速检索框保持单行横向排列。
+- **修复不同分辨率下每句诗词末尾一两个字自动换行的问题 (`public/styles.css`, `public/app.js`)**：
+  - 在「开卷雅荐」舞台与「精读弹窗」引入 CSS 容器查询流体字号（`container-type: inline-size` + `clamp(..., cqi, ...)`，含 `vw` 回退），使字号随卡片实际可用宽度自动缩放，确保五言（12 字）、七言（16 字）、楚辞及《诗经》四言两句（20 字）在 320px–1440px 任意分辨率下均完整单行显示。
+  - 新增 `splitLongVerseSentences()` 与句读分句包裹（`.verse-seg` + `text-wrap: balance`）：对上游数据中因 `？` / `！` / `。` 合并的双联长句自动按句拆行，对 20 字以上的多分句长词句仅在逗号/顿号处均衡断行，彻底避免句尾单字孤行。
+- **修复移动端检索时「随机赏读 / 朝代分期 / 典籍文库」占据数屏导致看结果需长距离滑动的问题 (`public/index.html`, `public/styles.css`, `public/app.js`)**：
+  - 窄屏（`<= 900px`）下将左侧分类侧栏改造为默认收起的单行折叠抽屉（`#filter-drawer`，仅高 `41px`），展开后朝代与典籍改为多列紧凑网格，点选任一朝代/典籍或提交搜索后自动收起并显示已选计数角标；桌面宽屏（`> 900px`）保持双栏常驻展开且各分组可独立折叠。
+  - 窄屏检索态下将「意象飞花」收为单行横向滑动条并在输入检索词后自动让位，同时隐藏重复的「今日一吟」占位卡片，360×800 手机视口下搜索结果首张卡片顶边上移至 `287px`，无需滑动即可在首屏直接看到前两条搜索结果。
 - **GitHub 云端打包安装包文件名附带版本号 (`.github/workflows/build-android.yml`)**：
-  - 将 Release 与 Actions Artifact 产物文件名由固定 `chinese-poetry-offline-full.apk` 改为 `chinese-poetry-offline-full-<版本号>.apk`（如 `chinese-poetry-offline-full-v1.0.2.apk`），优先取 `v*` 标签或手动传入的 `release_tag`，在普通分支构建时自动读取 `android/app/build.gradle.kts` 中的 `versionName`。
+  - 将 Release 与 Actions Artifact 产物文件名由固定 `chinese-poetry-offline-full.apk` 改为 `chinese-poetry-offline-full-<版本号>.apk`（本版为 `chinese-poetry-offline-full-v1.0.2.apk`）。
 
 ---
 

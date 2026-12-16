@@ -459,7 +459,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
-        fun getAppVersion(): String = "1.0.1"
+        fun getAppVersion(): String = "1.0.2"
     }
 
     companion object {

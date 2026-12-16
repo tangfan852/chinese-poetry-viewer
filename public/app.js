@@ -45,6 +45,55 @@ function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function splitLongVerseSentences(paragraphs, isProse) {
+  if (isProse || !Array.isArray(paragraphs)) return paragraphs || [];
+  const result = [];
+  for (const raw of paragraphs) {
+    const line = String(raw ?? '').trim();
+    if (!line || line.length <= 20) {
+      if (line) result.push(line);
+      continue;
+    }
+    // Split merged multi-sentence couplets (e.g. two couplets joined after ？ or ！ or 。) without lookbehind regex
+    const rawParts = line.match(/[^。！？]+[。！？]+[”」』）]?|[^。！？]+$/gu);
+    const parts = (rawParts || [line]).map((s) => s.trim()).filter(Boolean);
+    if (parts.length <= 1) {
+      result.push(line);
+      continue;
+    }
+    let buf = '';
+    for (const part of parts) {
+      buf += part;
+      if (buf.length >= 6) {
+        result.push(buf);
+        buf = '';
+      }
+    }
+    if (buf) {
+      if (result.length > 0) result[result.length - 1] += buf;
+      else result.push(buf);
+    }
+  }
+  return result;
+}
+
+function renderVerseParagraphsHtml(paragraphs, isProse) {
+  const lines = splitLongVerseSentences(paragraphs, isProse);
+  return lines
+    .map((line) => {
+      if (isProse || line.length <= 18) {
+        return `<p>${escapeHtml(line)}</p>`;
+      }
+      // Wrap comma/pause clauses so multi-clause long verses wrap cleanly at punctuation boundaries
+      const clauses = line.match(/[^，,；;：:、]+[，,；;：:、]?/gu);
+      if (!clauses || clauses.length <= 1) {
+        return `<p>${escapeHtml(line)}</p>`;
+      }
+      return `<p>${clauses.map((c) => `<span class="verse-seg">${escapeHtml(c)}</span>`).join('')}</p>`;
+    })
+    .join('');
+}
+
 function highlightText(str, terms = []) {
   const safe = escapeHtml(str);
   const validTerms = (terms || []).map((t) => String(t || '').trim()).filter(Boolean);
@@ -279,7 +328,7 @@ function applyScriptButtons() {
 function applyReaderLayout() {
   const scrollArea = document.getElementById('reader-scroll-area');
   scrollArea.classList.toggle('is-vertical', state.layout === 'vertical');
-  scrollArea.style.setProperty('--reader-font-size', `${state.fontScale}rem`);
+  scrollArea.style.setProperty('--reader-scale', String(state.fontScale));
   document.querySelectorAll('[data-layout]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.layout === state.layout);
   });
@@ -288,6 +337,44 @@ function applyReaderLayout() {
   document.querySelectorAll('[data-rec-layout]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.recLayout === state.layout);
   });
+}
+
+const mobileFilterMq =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 900px)')
+    : null;
+
+function isCompactSearchViewport() {
+  return Boolean(mobileFilterMq && mobileFilterMq.matches);
+}
+
+function syncFilterDrawerForViewport() {
+  const drawer = document.getElementById('filter-drawer');
+  if (!drawer) return;
+  drawer.open = !isCompactSearchViewport();
+  updateFilterDrawerBadge();
+}
+
+function closeFilterDrawerOnMobile() {
+  const drawer = document.getElementById('filter-drawer');
+  if (drawer && isCompactSearchViewport()) {
+    drawer.open = false;
+    updateFilterDrawerBadge();
+  }
+}
+
+function updateFilterDrawerBadge() {
+  const badge = document.getElementById('filter-drawer-badge');
+  const drawer = document.getElementById('filter-drawer');
+  if (!badge || !drawer) return;
+  const activeParts = [state.dynasty, state.collection].filter(Boolean);
+  if (drawer.open) {
+    badge.textContent = '收起筛选';
+  } else if (activeParts.length > 0) {
+    badge.textContent = `已选 ${activeParts.length} 项`;
+  } else {
+    badge.textContent = '展开筛选';
+  }
 }
 
 function applyRecControls() {
@@ -398,7 +485,7 @@ function renderRecommendationStage() {
       ${subInfo ? `<span>${escapeHtml(subInfo)}</span>` : ''}
     </div>
     <div class="rec-verses ${isProse ? 'is-prose' : ''}">
-      ${poem.paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+      ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
     </div>
   `;
 
@@ -573,7 +660,10 @@ function renderFeaturedCard() {
   const card = document.getElementById('featured-card');
   const shouldShow =
     state.view === 'search' &&
+    !isCompactSearchViewport() &&
     !state.q &&
+    !state.collection &&
+    !state.dynasty &&
     !state.author &&
     !state.rhythmic &&
     state.page === 1 &&
@@ -591,7 +681,7 @@ function renderFeaturedCard() {
       <span class="featured-meta">〔${escapeHtml(p.dynasty)}〕${escapeHtml(p.author)} · ${escapeHtml(p.collection)}</span>
     </div>
     <div class="featured-verses">
-      ${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+      ${renderVerseParagraphsHtml(lines, false)}
       ${more}
     </div>
   `;
@@ -727,6 +817,11 @@ async function runSearch() {
   const statsEl = document.getElementById('result-stats');
   statsEl.textContent = '检索中…';
   renderActiveChips();
+  const imageryRow = document.getElementById('imagery-row');
+  if (imageryRow) {
+    const hasActiveQuery = Boolean(state.q || state.author || state.rhythmic || state.collection || state.dynasty);
+    imageryRow.classList.toggle('is-compact-hidden', hasActiveQuery);
+  }
 
   const params = new URLSearchParams({
     q: state.q,
@@ -829,6 +924,7 @@ function toggleBookmark(id, poem) {
 function syncSearchAndSidebar() {
   state.searchLoaded = true;
   renderSidebar();
+  updateFilterDrawerBadge();
   runSearch();
 }
 
@@ -929,7 +1025,7 @@ function renderReaderModal() {
       </div>
     </header>
     <div class="reader-verses ${isProse ? 'is-prose' : ''}">
-      ${poem.paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}
+      ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
     </div>
     ${extraParts.length > 0 ? `<div class="reader-extra">${extraParts.join('')}</div>` : ''}
   `;
@@ -1078,6 +1174,7 @@ function initEvents() {
     e.preventDefault();
     state.q = searchInput.value.trim();
     state.page = 1;
+    closeFilterDrawerOnMobile();
     runSearch();
   });
 
@@ -1098,6 +1195,7 @@ function initEvents() {
     clearBtn.hidden = !q;
     state.searchLoaded = true;
     switchView('search');
+    closeFilterDrawerOnMobile();
     syncSearchAndSidebar();
   });
 
@@ -1213,14 +1311,34 @@ function initEvents() {
     state.scope = 'body';
     document.querySelectorAll('[data-scope]').forEach((b) => b.classList.toggle('is-active', b.dataset.scope === 'body'));
     state.page = 1;
+    closeFilterDrawerOnMobile();
     runSearch();
   });
+
+  const filterDrawer = document.getElementById('filter-drawer');
+  if (filterDrawer) {
+    filterDrawer.addEventListener('toggle', () => {
+      updateFilterDrawerBadge();
+    });
+  }
+  if (mobileFilterMq) {
+    const onViewportChange = () => {
+      syncFilterDrawerForViewport();
+      renderFeaturedCard();
+    };
+    if (typeof mobileFilterMq.addEventListener === 'function') {
+      mobileFilterMq.addEventListener('change', onViewportChange);
+    } else if (typeof mobileFilterMq.addListener === 'function') {
+      mobileFilterMq.addListener(onViewportChange);
+    }
+  }
 
   document.getElementById('dynasty-list').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-dynasty]');
     if (!btn) return;
     state.dynasty = btn.dataset.dynasty;
     state.page = 1;
+    closeFilterDrawerOnMobile();
     syncSearchAndSidebar();
     loadFeaturedPoem('featured');
   });
@@ -1230,16 +1348,19 @@ function initEvents() {
     if (!btn) return;
     state.collection = btn.dataset.collection;
     state.page = 1;
+    closeFilterDrawerOnMobile();
     syncSearchAndSidebar();
     loadFeaturedPoem('featured');
   });
 
   document.getElementById('btn-random-featured').addEventListener('click', async () => {
+    closeFilterDrawerOnMobile();
     const data = await fetchJson(`/api/random?mode=featured&script=${state.script}`);
     openReaderWithPayload(data);
   });
 
   document.getElementById('btn-random-all').addEventListener('click', async () => {
+    closeFilterDrawerOnMobile();
     const data = await fetchJson(`/api/random?mode=all&script=${state.script}`);
     openReaderWithPayload(data);
   });
@@ -1363,6 +1484,7 @@ async function bootstrap() {
   applyScriptButtons();
   applyReaderLayout();
   applyRecControls();
+  syncFilterDrawerForViewport();
   saveBookmarks();
   initEvents();
 

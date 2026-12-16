@@ -53,19 +53,19 @@
               type="search"
               id="rec-quick-search-input"
               autocomplete="off"
-              placeholder="搜诗句、作者、词牌，回车直达 39万篇全库检索（快捷键 /）"
+              placeholder="搜诗句、作者、词牌，直达 39 万篇全库…"
               aria-label="快速检索诗词"
             >
             <kbd class="kbd-hint" title="按 / 键聚焦搜索">/</kbd>
           </div>
-          <button type="submit" class="outline-btn">全库检索</button>
+          <button type="submit" class="primary-btn rec-search-btn">检 索</button>
         </form>
 
         <div class="recommend-controls">
           <div class="segmented" role="group" aria-label="体裁偏好">
             <button type="button" class="seg-btn is-active" data-rec-genre="any">诗词皆可</button>
             <button type="button" class="seg-btn" data-rec-genre="shi">只荐古诗</button>
-            <button type="button" class="seg-btn" data-rec-genre="ci">只荐宋词/名词</button>
+            <button type="button" class="seg-btn" data-rec-genre="ci">只荐宋词</button>
           </div>
 
           <div class="segmented" role="group" aria-label="选篇范围">
@@ -75,7 +75,7 @@
 
           <div class="segmented" role="group" aria-label="推荐排版">
             <button type="button" class="seg-btn is-active" data-rec-layout="horizontal">横排</button>
-            <button type="button" class="seg-btn" data-rec-layout="vertical">竖排古籍</button>
+            <button type="button" class="seg-btn" data-rec-layout="vertical">竖排</button>
           </div>
 
           <button type="button" class="primary-btn rec-refresh-btn" id="btn-next-recommend" title="快捷键：R">
@@ -133,11 +133,11 @@
 
         <label class="toggle-check">
           <input type="checkbox" id="include-editions-toggle">
-          <span>含别本/选本（如御定全唐诗）</span>
+          <span>含别本<span class="desktop-hint">/选本（如御定全唐诗）</span></span>
         </label>
       </div>
 
-      <div class="imagery-row">
+      <div class="imagery-row" id="imagery-row">
         <span class="meta-label">意象飞花：</span>
         <div class="imagery-chips" id="imagery-chips"></div>
       </div>
@@ -146,23 +146,32 @@
     <!-- View: Search & Browse -->
     <section id="view-search" class="workspace-grid" hidden>
       <aside class="sidebar" aria-label="分类筛选">
-        <div class="sidebar-card">
-          <h2 class="sidebar-title">随机赏读</h2>
-          <div class="random-actions">
-            <button type="button" class="outline-btn" id="btn-random-featured">名篇随机</button>
-            <button type="button" class="outline-btn" id="btn-random-all">全库盲盒</button>
+        <details class="filter-drawer" id="filter-drawer" open>
+          <summary class="filter-drawer-summary" id="filter-drawer-summary">
+            <span class="filter-drawer-title">分类筛选 · 朝代 / 典籍 / 随机赏读</span>
+            <span class="filter-drawer-state" id="filter-drawer-badge">展开筛选</span>
+          </summary>
+
+          <div class="filter-drawer-body">
+            <div class="sidebar-card">
+              <div class="sidebar-title">随机赏读</div>
+              <div class="random-actions">
+                <button type="button" class="outline-btn" id="btn-random-featured">名篇随机</button>
+                <button type="button" class="outline-btn" id="btn-random-all">全库盲盒</button>
+              </div>
+            </div>
+
+            <details class="sidebar-card sidebar-accordion" open>
+              <summary class="sidebar-title">朝代分期</summary>
+              <ul class="filter-list" id="dynasty-list"></ul>
+            </details>
+
+            <details class="sidebar-card sidebar-accordion" open>
+              <summary class="sidebar-title">典籍文库</summary>
+              <div id="collection-groups"></div>
+            </details>
           </div>
-        </div>
-
-        <div class="sidebar-card">
-          <h2 class="sidebar-title">朝代分期</h2>
-          <ul class="filter-list" id="dynasty-list"></ul>
-        </div>
-
-        <div class="sidebar-card">
-          <h2 class="sidebar-title">典籍文库</h2>
-          <div id="collection-groups"></div>
-        </div>
+        </details>
       </aside>
 
       <div class="content-area">
