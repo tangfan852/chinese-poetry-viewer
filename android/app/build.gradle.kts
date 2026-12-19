@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.tangfan852.poetry"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.7.1"
+        versionCode = 10
+        versionName = "1.7.2"
     }
 
     signingConfigs {

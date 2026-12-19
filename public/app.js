@@ -19,7 +19,7 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.7.1';
+  '1.7.2';
 
 const state = {
   view: 'recommend',
@@ -103,13 +103,22 @@ function dedupPoemTags(poem, limit = 3) {
   return out;
 }
 
-function makeAuthorSealText(author) {
+function renderAuthorSealHtml(author) {
   const clean = String(author || '').replace(/[·・\s（）()]/g, '');
-  const trad = state.script === 'trad';
-  if (!clean || clean === '佚名' || clean === '无名氏' || clean === '無名氏' || clean.length > 3) {
-    return trad ? '古籍雅印' : '古籍雅印';
+  const chars = Array.from(clean);
+  let four;
+  if (!chars.length || clean === '佚名' || clean === '无名氏' || clean === '無名氏' || chars.length > 4) {
+    four = ['古', '籍', '雅', '印'];
+  } else if (chars.length === 4) {
+    four = chars;
+  } else if (chars.length === 3) {
+    four = [...chars, '印'];
+  } else if (chars.length === 2) {
+    four = [...chars, '之', '印'];
+  } else {
+    four = [chars[0], '氏', '之', '印'];
   }
-  return `${clean}${trad ? '印' : '印'}`;
+  return `<span class="author-seal" aria-hidden="true">${four.map((c) => `<span>${escapeHtml(c)}</span>`).join('')}</span>`;
 }
 
 /** Offline 24 Solar-Term & Seasonal Poetic Kicker (inspired by Jingmo 京墨) */
@@ -595,7 +604,7 @@ function renderRecommendationStage() {
     <div class="rec-byline">
       <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
       <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${renderRubyText(poem.author)}</button>
-      <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
+      ${renderAuthorSealHtml(poem.author)}
       ${subInfo ? `<span>· ${renderRubyText(subInfo)}</span>` : ''}
     </div>
     <div class="fishetail-divider" aria-hidden="true">❖</div>
@@ -1129,7 +1138,7 @@ function renderReaderModal() {
         <div class="reader-byline">
           <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
           <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${renderRubyText(poem.author)}</button>
-          <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
+          ${renderAuthorSealHtml(poem.author)}
           <span class="pill-badge">${escapeHtml(poem.collection)}</span>
           ${poem.section ? `<span>${renderRubyText(poem.section)}</span>` : ''}
         </div>
