@@ -7,6 +7,20 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <!-- 《几枝》风意境：随中国传统色主题流转的远山层峦水墨背景（零外部资源、纯矢量） -->
+  <div class="ink-landscape" aria-hidden="true">
+    <svg viewBox="0 0 1440 320" preserveAspectRatio="none" focusable="false">
+      <!-- 远空飞鸿点景 -->
+      <path class="ink-birds" d="M1060 68c7-5 14-4 19 2 5-6 12-7 19-2-7 2-14 5-19 11-5-6-12-9-19-11zm42-18c5-4 10-3 14 1 4-4 9-5 14-1-5 1-10 4-14 8-4-4-9-7-14-8z"/>
+      <!-- 远山第一重（极淡烟岚） -->
+      <path class="hill-far" d="M0 212c128-34 232-78 366-72 134 6 226 58 362 52 136-6 254-76 398-70 112 5 214 38 314 58v140H0Z"/>
+      <!-- 远山第二重（中景黛峦） -->
+      <path class="hill-mid" d="M0 246c154-22 276-66 424-58 148 8 258 56 410 48 152-8 274-58 418-46 68 6 130 20 188 34v96H0Z"/>
+      <!-- 近岸水波山脚 -->
+      <path class="hill-near" d="M0 278c186-18 336 14 522 6 186-8 338-44 532-34 142 7 268 24 386 32v38H0Z"/>
+    </svg>
+  </div>
+
   <header class="site-header">
     <div class="header-inner">
       <a href="#top" class="brand" id="brand-reset">
@@ -33,10 +47,11 @@
           <button type="button" class="seg-btn" data-script="trad">繁</button>
         </div>
 
-        <div class="segmented" role="group" aria-label="阅读主题">
-          <button type="button" class="seg-btn is-active" data-theme-btn="paper">宣纸</button>
-          <button type="button" class="seg-btn" data-theme-btn="celadon">竹青</button>
-          <button type="button" class="seg-btn" data-theme-btn="ink">夜读</button>
+        <div class="segmented" role="group" aria-label="中国传统色主题">
+          <button type="button" class="seg-btn is-active" data-theme-btn="paper" title="宣纸 · 缟羽朱砂">宣<span class="desktop-hint">纸</span></button>
+          <button type="button" class="seg-btn" data-theme-btn="celadon" title="竹青 · 宋瓷缥碧">竹<span class="desktop-hint">青</span></button>
+          <button type="button" class="seg-btn" data-theme-btn="indigo" title="黛蓝 · 潇湘远山">黛<span class="desktop-hint">蓝</span></button>
+          <button type="button" class="seg-btn" data-theme-btn="ink" title="玄墨 · 松烟夜读">夜<span class="desktop-hint">读</span></button>
         </div>
 
         <button type="button" class="update-btn" id="btn-open-update" title="检查新版本或前往 GitHub 发布页">
@@ -49,9 +64,9 @@
   <main class="page-shell">
     <!-- View: Opening Recommendation (Default Home) -->
     <section id="view-recommend" class="recommend-view" aria-label="开卷雅荐">
-      <div class="recommend-topbar surface-card">
+      <div class="recommend-topbar">
         <form class="rec-quick-search" id="rec-quick-search-form" role="search">
-          <div class="search-input-wrap">
+          <div class="search-pill-wrap">
             <span class="search-icon" aria-hidden="true">⌕</span>
             <input
               type="search"
@@ -61,8 +76,8 @@
               aria-label="快速检索诗词"
             >
             <kbd class="kbd-hint" title="按 / 键聚焦搜索">/</kbd>
+            <button type="submit" class="pill-submit-btn">全库检索</button>
           </div>
-          <button type="submit" class="primary-btn rec-search-btn">检 索</button>
         </form>
 
         <div class="recommend-controls">
@@ -88,7 +103,17 @@
         </div>
       </div>
 
-      <article class="recommend-stage surface-card" id="recommend-stage">
+      <!-- 宋刻本四角回纹诗笺舞台 -->
+      <article class="recommend-stage book-frame" id="recommend-stage">
+        <span class="frame-corner tl" aria-hidden="true"></span>
+        <span class="frame-corner tr" aria-hidden="true"></span>
+        <span class="frame-corner bl" aria-hidden="true"></span>
+        <span class="frame-corner br" aria-hidden="true"></span>
+
+        <div class="stage-season-bar">
+          <span class="season-kicker" id="season-kicker">岁时雅集 · 开卷一吟</span>
+        </div>
+
         <div class="rec-scroll-wrap" id="rec-scroll-wrap">
           <div class="rec-main-body" id="rec-article"></div>
         </div>
@@ -96,8 +121,9 @@
         <footer class="recommend-footer">
           <button type="button" class="outline-btn" id="rec-bookmark-btn">☆ 收藏本篇</button>
           <button type="button" class="outline-btn" id="rec-copy-btn">复制全文</button>
-          <button type="button" class="outline-btn" id="rec-author-works-btn">查看作者全部作品</button>
-          <button type="button" class="outline-btn" id="rec-enter-search-btn">进入全库分类检索 →</button>
+          <button type="button" class="outline-btn accent-outline-btn" id="rec-card-btn">✦ 生成雅笺</button>
+          <button type="button" class="outline-btn" id="rec-author-works-btn">同作者作品</button>
+          <button type="button" class="outline-btn" id="rec-enter-search-btn">分类检索 →</button>
         </footer>
 
         <div class="rec-companion" id="rec-companion" hidden></div>
@@ -248,7 +274,7 @@
       古典诗词数据源自开源仓库
       <a href="https://github.com/chinese-poetry/chinese-poetry" data-ext-link target="_blank" rel="noopener noreferrer">chinese-poetry/chinese-poetry</a>（MIT）
       · 软件仓库与安装包下载：
-      <a href="https://github.com/tangfan852/chinese-poetry-viewer/releases" data-ext-link target="_blank" rel="noopener noreferrer">GitHub Releases</a>
+      <a href="https://github.com/xuni288/chinese-poetry-viewer/releases" data-ext-link target="_blank" rel="noopener noreferrer">GitHub Releases</a>
       <button type="button" class="link-btn" id="footer-check-update">检查更新</button>
     </p>
   </footer>
@@ -269,7 +295,8 @@
           </div>
         </div>
         <div class="reader-tool-right">
-          <button type="button" class="outline-btn" id="reader-copy-btn">复制全文</button>
+          <button type="button" class="outline-btn accent-outline-btn" id="reader-card-btn">✦ 雅笺</button>
+          <button type="button" class="outline-btn" id="reader-copy-btn">复制</button>
           <button type="button" class="outline-btn" id="reader-bookmark-btn">☆ 收藏</button>
           <form method="dialog" class="inline-form">
             <button type="submit" class="close-btn" id="reader-close-btn" aria-label="关闭阅读窗口">✕</button>
@@ -279,6 +306,24 @@
 
       <div class="reader-scroll-area" id="reader-scroll-area">
         <article class="reader-article" id="reader-article"></article>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Poetic Art Share Card Modal (诗词雅笺导出) -->
+  <dialog id="card-dialog" class="card-dialog" closedby="any" aria-labelledby="card-dialog-title">
+    <div class="update-shell">
+      <div class="update-header">
+        <h1 class="update-heading" id="card-dialog-title">诗词书签雅笺</h1>
+        <form method="dialog" class="inline-form">
+          <button type="submit" class="close-btn" aria-label="关闭雅笺窗口">✕</button>
+        </form>
+      </div>
+      <div class="card-preview-body">
+        <canvas id="poem-card-canvas" class="poem-card-canvas"></canvas>
+        <div class="update-actions">
+          <button type="button" class="primary-btn" id="btn-save-card">⬇ 保存雅笺高清图片</button>
+        </div>
       </div>
     </div>
   </dialog>
@@ -295,7 +340,7 @@
 
       <div class="update-body">
         <div class="update-meta-row">
-          <span>当前版本：<strong id="update-current-ver">v1.0.3</strong></span>
+          <span>当前版本：<strong id="update-current-ver">v1.0.4</strong></span>
           <span class="update-status-pill" id="update-status-pill">待检查</span>
         </div>
 
@@ -305,7 +350,7 @@
 
         <div class="update-actions">
           <a
-            href="https://github.com/tangfan852/chinese-poetry-viewer/releases/latest"
+            href="https://github.com/xuni288/chinese-poetry-viewer/releases/latest"
             class="primary-btn action-link-btn"
             id="btn-direct-apk"
             data-ext-link
@@ -314,7 +359,7 @@
             hidden
           >⬇ 直接下载新版 APK</a>
           <a
-            href="https://github.com/tangfan852/chinese-poetry-viewer/releases"
+            href="https://github.com/xuni288/chinese-poetry-viewer/releases"
             class="outline-btn action-link-btn"
             id="btn-open-releases"
             data-ext-link

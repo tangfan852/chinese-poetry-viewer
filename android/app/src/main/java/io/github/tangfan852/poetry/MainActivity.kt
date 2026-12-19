@@ -3,13 +3,18 @@ package io.github.tangfan852.poetry
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -432,9 +437,10 @@ class MainActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     private fun applySystemBarTheme(theme: String) {
         val (bgHex, isLight) = when (theme) {
-            "ink" -> Pair("#161513", false)
-            "celadon" -> Pair("#EEF3EE", true)
-            else -> Pair("#F6F1E7", true)
+            "ink" -> Pair("#141312", false)
+            "celadon" -> Pair("#E8F0EA", true)
+            "indigo" -> Pair("#EAEFF5", true)
+            else -> Pair("#F4EEE1", true)
         }
         val bgColor = Color.parseColor(bgHex)
         rootLayout?.setBackgroundColor(bgColor)
@@ -501,11 +507,43 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun saveImageDataUrl(dataUrl: String, fileName: String): Boolean {
+            return try {
+                val commaIdx = dataUrl.indexOf(',')
+                if (commaIdx < 0) return false
+                val bytes = Base64.decode(dataUrl.substring(commaIdx + 1), Base64.DEFAULT)
+                val cleanName = fileName.ifBlank { "poem_card_${System.currentTimeMillis()}.png" }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, cleanName)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/中华古典诗词全库")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val resolver = activity.contentResolver
+                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    true
+                } else {
+                    val outFile = File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), cleanName)
+                    outFile.outputStream().use { it.write(bytes) }
+                    true
+                }
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun getAppVersion(): String = APP_VERSION
     }
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.0.3"
+        private const val APP_VERSION = "1.0.4"
     }
 }

@@ -1,17 +1,25 @@
 const STORAGE_KEY = 'cpv_prefs_v1';
 const BOOKMARK_KEY = 'cpv_bookmarks_v1';
 const RECENT_REC_KEY = 'cpv_recent_rec_v1';
-const REPO_RELEASES_URL = 'https://github.com/tangfan852/chinese-poetry-viewer/releases';
-const REPO_LATEST_API = 'https://api.github.com/repos/tangfan852/chinese-poetry-viewer/releases/latest';
+const REPO_RELEASES_URL = 'https://github.com/xuni288/chinese-poetry-viewer/releases';
+const REPO_LATEST_API = 'https://api.github.com/repos/xuni288/chinese-poetry-viewer/releases/latest';
 const PROSE_COLS = new Set(['论语', '四书五经', '幽梦影', '蒙学经典']);
 const CI_COLS = new Set(['宋词三百首', '全宋词', '南唐二主词', '花间集', '宋詞三百首', '全宋詞', '南唐二主詞', '花間集']);
+const VALID_THEMES = ['paper', 'celadon', 'indigo', 'ink'];
+
+const THEME_PALETTES = {
+  paper: { labelSimp: '缟羽宣纸', labelTrad: '縞羽宣紙', bg: '#F4EEE1', card: '#FCF9F2', text: '#282019', muted: '#6B5D4F', accent: '#A42C2B', seal: '#B02E2C', rule: 'rgba(164,44,43,0.28)', hill1: 'rgba(154,134,110,0.14)', hill2: 'rgba(122,102,80,0.22)' },
+  celadon: { labelSimp: '宋瓷缥碧', labelTrad: '宋瓷縹碧', bg: '#E8F0EA', card: '#F6FAF7', text: '#1B2A21', muted: '#4E6356', accent: '#2B684E', seal: '#A93532', rule: 'rgba(43,104,78,0.28)', hill1: 'rgba(74,124,102,0.14)', hill2: 'rgba(48,96,75,0.22)' },
+  indigo: { labelSimp: '潇湘远山', labelTrad: '瀟湘遠山', bg: '#EAEFF5', card: '#F7FAFD', text: '#1C2633', muted: '#506073', accent: '#31547B', seal: '#AD3434', rule: 'rgba(49,84,123,0.28)', hill1: 'rgba(76,109,146,0.15)', hill2: 'rgba(50,82,118,0.23)' },
+  ink: { labelSimp: '松烟玄墨', labelTrad: '松煙玄墨', bg: '#141312', card: '#1E1C19', text: '#E7DFD2', muted: '#ADA292', accent: '#D87659', seal: '#C4453C', rule: 'rgba(216,118,89,0.32)', hill1: 'rgba(216,175,130,0.06)', hill2: 'rgba(216,155,110,0.10)' },
+};
 
 const IS_ANDROID = typeof window !== 'undefined' && Boolean(window.AndroidBridge);
 const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.0.3';
+  '1.0.4';
 
 const state = {
   view: 'recommend',
@@ -35,6 +43,7 @@ const state = {
   stats: null,
   featuredPoem: null,
   currentReader: null,
+  currentCardPoem: null,
   authorPage: 1,
   authorQuery: '',
   authorDynasty: '',
@@ -66,6 +75,64 @@ function highlightText(str, terms = []) {
 
 function isProsePoem(poem) {
   return PROSE_COLS.has(poem.collectionKey || poem.collection) || poem.paragraphs.some((p) => p.length > 48);
+}
+
+function dedupPoemTags(poem, limit = 3) {
+  const col = poem.collection || '';
+  const colKey = poem.collectionKey || '';
+  const seen = new Set([col, colKey]);
+  const out = [];
+  for (const t of poem.tags || []) {
+    if (t && !seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+function makeAuthorSealText(author) {
+  const clean = String(author || '').replace(/[·・\s（）()]/g, '');
+  const trad = state.script === 'trad';
+  if (!clean || clean === '佚名' || clean === '无名氏' || clean === '無名氏' || clean.length > 3) {
+    return trad ? '古籍雅印' : '古籍雅印';
+  }
+  return `${clean}${trad ? '印' : '印'}`;
+}
+
+/** Offline 24 Solar-Term & Seasonal Poetic Kicker (inspired by Jingmo 京墨) */
+function getSeasonalKicker() {
+  const now = new Date();
+  const m = now.getMonth() + 1;
+  const d = now.getDate();
+  const trad = state.script === 'trad';
+  const seasonsSimp = ['仲冬', '季冬', '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬'];
+  const seasonsTrad = ['仲冬', '季冬', '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬'];
+  const termsSimp = [
+    ['小寒', 6, '大寒', 20], ['立春', 4, '雨水', 19], ['惊蛰', 6, '春分', 21],
+    ['清明', 5, '谷雨', 20], ['立夏', 6, '小满', 21], ['芒种', 6, '夏至', 21],
+    ['小暑', 7, '大暑', 23], ['立秋', 8, '处暑', 23], ['白露', 8, '秋分', 23],
+    ['寒露', 8, '霜降', 23], ['立冬', 7, '小雪', 22], ['大雪', 7, '冬至', 22],
+  ];
+  const termsTrad = [
+    ['小寒', 6, '大寒', 20], ['立春', 4, '雨水', 19], ['驚蟄', 6, '春分', 21],
+    ['清明', 5, '穀雨', 20], ['立夏', 6, '小滿', 21], ['芒種', 6, '夏至', 21],
+    ['小暑', 7, '大暑', 23], ['立秋', 8, '處暑', 23], ['白露', 8, '秋分', 23],
+    ['寒露', 8, '霜降', 23], ['立冬', 7, '小雪', 22], ['大雪', 7, '冬至', 22],
+  ];
+  const table = trad ? termsTrad : termsSimp;
+  const [t1, d1, t2, d2] = table[m - 1];
+  const prevTerm = table[(m + 10) % 12][2];
+  const term = d < d1 ? prevTerm : d < d2 ? t1 : t2;
+  const season = (trad ? seasonsTrad : seasonsSimp)[m % 12];
+  const pal = THEME_PALETTES[state.theme] || THEME_PALETTES.paper;
+  return `${season} · ${term} · ${trad ? pal.labelTrad : pal.labelSimp}`;
+}
+
+function updateSeasonKicker() {
+  const el = $('season-kicker');
+  if (el) el.textContent = getSeasonalKicker();
 }
 
 function splitLongVerseSentences(paragraphs, isProse) {
@@ -137,7 +204,7 @@ function loadPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (p) {
-      if (['paper', 'celadon', 'ink'].includes(p.theme)) state.theme = p.theme;
+      if (VALID_THEMES.includes(p.theme)) state.theme = p.theme;
       if (['horizontal', 'vertical'].includes(p.layout)) state.layout = p.layout;
       if (typeof p.fontScale === 'number') state.fontScale = Math.min(1.8, Math.max(0.95, p.fontScale));
       if (['any', 'shi', 'ci'].includes(p.recGenre)) state.recGenre = p.recGenre;
@@ -185,7 +252,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2300);
 }
 
 // --- Offline OpenCC & API Fetch ---
@@ -314,6 +381,7 @@ function applyTheme() {
   document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.themeBtn === state.theme);
   });
+  updateSeasonKicker();
   if (IS_ANDROID && typeof window.AndroidBridge?.setThemeMode === 'function') {
     window.AndroidBridge.setThemeMode(state.theme);
   }
@@ -323,6 +391,7 @@ function applyScriptButtons() {
   document.querySelectorAll('[data-script]').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.script === state.script);
   });
+  updateSeasonKicker();
 }
 
 function applyReaderLayout() {
@@ -441,23 +510,32 @@ function renderRecommendationStage() {
   updateRecBookmarkBtn();
 
   const isProse = isProsePoem(poem);
+  const longTitle = poem.title.length > 14;
+  const extraTags = dedupPoemTags(poem, 3);
   const subInfo = [
     poem.rhythmic && poem.rhythmic !== poem.title ? `${state.script === 'trad' ? '詞牌' : '词牌'}：${poem.rhythmic}` : '',
     poem.section || '',
   ].filter(Boolean).join(' · ');
 
-  $('rec-article').innerHTML = `
+  const article = $('rec-article');
+  article.classList.remove('rec-fade-in');
+  void article.offsetWidth;
+  article.classList.add('rec-fade-in');
+
+  article.innerHTML = `
     <div class="rec-badge-row">
       <span class="rec-genre-seal">${escapeHtml(genreLabel || '诗')}</span>
       <span class="pill-badge">${escapeHtml(poem.collection)}</span>
-      ${poem.tags.slice(0, 3).map((t) => `<span class="tag-badge">${escapeHtml(t)}</span>`).join('')}
+      ${extraTags.map((t) => `<span class="tag-badge">${escapeHtml(t)}</span>`).join('')}
     </div>
-    <h2 class="rec-title">${escapeHtml(poem.title)}</h2>
+    <h2 class="rec-title ${longTitle ? 'is-long' : ''}">${escapeHtml(poem.title)}</h2>
     <div class="rec-byline">
-      <span class="pill-badge">${escapeHtml(poem.dynasty)}</span>
+      <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
       <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
-      ${subInfo ? `<span>${escapeHtml(subInfo)}</span>` : ''}
+      <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
+      ${subInfo ? `<span>· ${escapeHtml(subInfo)}</span>` : ''}
     </div>
+    <div class="fishetail-divider" aria-hidden="true">❖</div>
     <div class="rec-verses ${isProse ? 'is-prose' : ''}">
       ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
     </div>
@@ -467,6 +545,171 @@ function renderRecommendationStage() {
   const html = buildCompanionHtml(poem, authorBio, relatedPoems, 'data-rec-related-id');
   companion.hidden = !html;
   companion.innerHTML = html;
+}
+
+// --- High-DPI Poetic Art Share Card (诗词书签雅笺生成与保存，参考《吟诗》《几枝》) ---
+function wrapCanvasLines(ctx, text, maxWidth) {
+  const lines = [];
+  let cur = '';
+  for (const ch of String(text || '')) {
+    const test = cur + ch;
+    if (ctx.measureText(test).width > maxWidth && cur) {
+      lines.push(cur);
+      cur = ch;
+    } else {
+      cur = test;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function openPoemShareCard(poem) {
+  if (!poem) return;
+  state.currentCardPoem = poem;
+  const canvas = $('poem-card-canvas');
+  const ctx = canvas.getContext('2d');
+  const pal = THEME_PALETTES[state.theme] || THEME_PALETTES.paper;
+  const W = 800;
+  const serif = '"LXGW WenKai", "Noto Serif SC", "Songti SC", "KaiTi", Georgia, serif';
+
+  ctx.font = `700 38px ${serif}`;
+  const titleLines = wrapCanvasLines(ctx, poem.title, W - 180);
+
+  const isProse = isProsePoem(poem);
+  const rawParas = splitLongVerseSentences(poem.paragraphs, isProse).slice(0, 14);
+  const truncated = splitLongVerseSentences(poem.paragraphs, isProse).length > 14;
+  ctx.font = `400 28px ${serif}`;
+  const verseLines = [];
+  for (const p of rawParas) {
+    for (const wl of wrapCanvasLines(ctx, p, W - 170)) verseLines.push(wl);
+  }
+  if (truncated) verseLines.push('……');
+
+  const H = Math.max(880, 340 + titleLines.length * 52 + verseLines.length * 54 + 180);
+  canvas.width = W;
+  canvas.height = H;
+
+  // 1. Traditional paper background
+  ctx.fillStyle = pal.card;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Layered distant mountains at bottom (《几枝》风远山剪影)
+  ctx.fillStyle = pal.hill1;
+  ctx.beginPath();
+  ctx.moveTo(0, H - 150);
+  ctx.bezierCurveTo(W * 0.25, H - 220, W * 0.55, H - 110, W, H - 185);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = pal.hill2;
+  ctx.beginPath();
+  ctx.moveTo(0, H - 95);
+  ctx.bezierCurveTo(W * 0.35, H - 155, W * 0.68, H - 65, W, H - 120);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Song-woodblock double border & corner brackets
+  ctx.strokeStyle = pal.rule;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32, 32, W - 64, H - 64);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(42, 42, W - 84, H - 84);
+
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 3;
+  const cLen = 22;
+  for (const [cx, cy, dx, dy] of [[42, 42, 1, 1], [W - 42, 42, -1, 1], [42, H - 42, 1, -1], [W - 42, H - 42, -1, -1]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * cLen);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + dx * cLen, cy);
+    ctx.stroke();
+  }
+
+  // 4. Seasonal header kicker
+  ctx.fillStyle = pal.muted;
+  ctx.font = `400 20px ${serif}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(getSeasonalKicker(), W / 2, 98);
+
+  // 5. Title & Byline
+  let y = 162;
+  ctx.fillStyle = pal.text;
+  ctx.font = `700 ${titleLines.length > 2 ? 32 : 38}px ${serif}`;
+  for (const tl of titleLines) {
+    ctx.fillText(tl, W / 2, y);
+    y += 50;
+  }
+
+  y += 10;
+  ctx.fillStyle = pal.muted;
+  ctx.font = `400 23px ${serif}`;
+  ctx.fillText(`〔${poem.dynasty}〕${poem.author} · 《${poem.collection}》`, W / 2, y);
+
+  // Fishetail ornament
+  y += 40;
+  ctx.fillStyle = pal.accent;
+  ctx.font = `400 18px ${serif}`;
+  ctx.fillText('───  ❖  ───', W / 2, y);
+
+  // 6. Poem Verses
+  y += 56;
+  ctx.fillStyle = pal.text;
+  ctx.font = `400 28px ${serif}`;
+  ctx.textAlign = isProse ? 'left' : 'center';
+  for (const vl of verseLines) {
+    ctx.fillText(vl, isProse ? 90 : W / 2, y);
+    y += 54;
+  }
+
+  // 7. Carved vermilion square seal stamp & footer signature
+  const sealSize = 54;
+  const sx = W / 2 - sealSize / 2;
+  const sy = H - 148;
+  ctx.fillStyle = pal.seal;
+  ctx.fillRect(sx, sy, sealSize, sealSize);
+  ctx.strokeStyle = 'rgba(255,250,242,0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(sx + 4, sy + 4, sealSize - 8, sealSize - 8);
+  ctx.fillStyle = '#FFFAF2';
+  ctx.textAlign = 'center';
+  ctx.font = `700 18px ${serif}`;
+  ctx.fillText('诗词', W / 2, sy + 24);
+  ctx.fillText('雅集', W / 2, sy + 44);
+
+  ctx.fillStyle = pal.muted;
+  ctx.font = `400 17px ${serif}`;
+  ctx.fillText('中华古典诗词全库 · 本地离线雅笺', W / 2, H - 64);
+
+  openModalDialog($('card-dialog'));
+}
+
+function savePoemShareCard() {
+  const canvas = $('poem-card-canvas');
+  const poem = state.currentCardPoem;
+  if (!canvas || !poem) return;
+  const safeTitle = String(poem.title || '诗词').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 24);
+  const filename = `诗词雅笺_${safeTitle}.png`;
+  const dataUrl = canvas.toDataURL('image/png');
+
+  if (IS_ANDROID && typeof window.AndroidBridge?.saveImageDataUrl === 'function') {
+    const ok = window.AndroidBridge.saveImageDataUrl(dataUrl, filename);
+    showToast(ok ? '雅笺已保存至手机系统相册' : '保存失败，请重试');
+    return;
+  }
+
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showToast('已导出高清诗词雅笺 PNG');
 }
 
 // --- Stats & Sidebar ---
@@ -599,6 +842,7 @@ function renderActiveChips() {
 
 function renderPoemCardHtml(p, highlightTerms = []) {
   const saved = state.bookmarks.has(p.id);
+  const extraTags = dedupPoemTags(p, 3);
   const subText = [
     p.rhythmic && p.rhythmic !== p.title ? `词牌：${p.rhythmic}` : '',
     p.section || '',
@@ -611,13 +855,13 @@ function renderPoemCardHtml(p, highlightTerms = []) {
         <button type="button" class="star-btn ${saved ? 'is-saved' : ''}" data-bookmark-id="${p.id}" aria-label="${saved ? '取消收藏' : '收藏'}">${saved ? '★' : '☆'}</button>
       </div>
       <div class="poem-card-meta">
-        <span class="pill-badge">${escapeHtml(p.dynasty)}</span>
+        <span class="dynasty-rubric">〔${escapeHtml(p.dynasty)}〕</span>
         <button type="button" class="author-link" data-jump-author="${escapeHtml(p.authorKey || p.author)}">${highlightText(p.author, highlightTerms)}</button>
         <span class="pill-badge">${escapeHtml(p.collection)}</span>
         ${subText ? `<span class="meta-label">${highlightText(subText, highlightTerms)}</span>` : ''}
       </div>
       <p class="poem-card-preview">${highlightText(p.preview || p.paragraphs.join(' '), highlightTerms)}</p>
-      ${p.tags?.length ? `<div class="poem-card-tags">${p.tags.slice(0, 4).map((t) => `<span class="tag-badge">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      ${extraTags.length ? `<div class="poem-card-tags">${extraTags.map((t) => `<span class="tag-badge">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
     </article>
   `;
 }
@@ -771,17 +1015,20 @@ function renderReaderModal() {
   updateReaderBookmarkBtn();
 
   const isProse = isProsePoem(poem);
+  const longTitle = poem.title.length > 14;
   const extraHtml = buildCompanionHtml(poem, authorBio, relatedPoems, 'data-related-id');
 
   $('reader-article').innerHTML = `
     <header class="reader-header">
-      <h1 class="reader-title" id="reader-title">${escapeHtml(poem.title)}</h1>
+      <h1 class="reader-title ${longTitle ? 'is-long' : ''}" id="reader-title">${escapeHtml(poem.title)}</h1>
       <div class="reader-byline">
-        <span class="pill-badge">${escapeHtml(poem.dynasty)}</span>
+        <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
         <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
+        <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
         <span class="pill-badge">${escapeHtml(poem.collection)}</span>
         ${poem.section ? `<span>${escapeHtml(poem.section)}</span>` : ''}
       </div>
+      <div class="fishetail-divider" aria-hidden="true">❖</div>
     </header>
     <div class="reader-verses ${isProse ? 'is-prose' : ''}">
       ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
@@ -808,7 +1055,10 @@ async function loadAuthorsDirectory() {
         .map(
           (a) => `<article class="author-card" data-jump-author="${escapeHtml(a.nameKey)}">
             <div class="author-card-head">
-              <h3>${escapeHtml(a.name)}</h3>
+              <div class="author-title-wrap">
+                <span class="author-monogram" aria-hidden="true">${escapeHtml(a.name.slice(0, 1))}</span>
+                <h3>${escapeHtml(a.name)}</h3>
+              </div>
               <span class="pill-badge">${escapeHtml(a.dynasty)} · ${a.poemCount.toLocaleString()} 篇</span>
             </div>
             <p class="author-card-bio">${escapeHtml(a.bio || '暂未收录生平小传，点击查看其名下作品。')}</p>
@@ -961,7 +1211,6 @@ function initEvents() {
   const searchInput = $('search-input');
   const clearBtn = $('clear-search-btn');
 
-  // Global delegated click handling for shared data-* actions & external links
   document.addEventListener('click', (e) => {
     const extLink = e.target.closest('a[data-ext-link]');
     if (extLink && IS_ANDROID && typeof window.AndroidBridge?.openExternalUrl === 'function') {
@@ -1023,7 +1272,7 @@ function initEvents() {
       openReaderById(Number(card.dataset.poemId));
       return;
     }
-    if ($('reader-dialog').open || $('update-dialog').open) return;
+    if ($('reader-dialog').open || $('update-dialog').open || $('card-dialog').open) return;
     const tag = document.activeElement?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -1040,6 +1289,10 @@ function initEvents() {
   $('btn-open-update').addEventListener('click', openUpdateDialog);
   $('footer-check-update').addEventListener('click', openUpdateDialog);
   $('btn-recheck-update').addEventListener('click', checkLatestRelease);
+
+  $('rec-card-btn').addEventListener('click', () => openPoemShareCard(state.currentRec?.poem));
+  $('reader-card-btn').addEventListener('click', () => openPoemShareCard(state.currentReader?.poem));
+  $('btn-save-card').addEventListener('click', savePoemShareCard);
 
   searchInput.addEventListener('input', () => { clearBtn.hidden = !searchInput.value; });
   clearBtn.addEventListener('click', () => {
@@ -1242,7 +1495,7 @@ function initEvents() {
 
 async function bootstrap() {
   window.__handleAndroidBack = () => {
-    for (const id of ['update-dialog', 'reader-dialog']) {
+    for (const id of ['card-dialog', 'update-dialog', 'reader-dialog']) {
       const dlg = $(id);
       if (dlg?.open) { dlg.close(); return true; }
     }

@@ -4,6 +4,17 @@
 
 ---
 
+## [v1.0.4] - 2026-12-19 — 国风宋刻美学升级、四套中国传统色主题与高清「诗词书签雅笺」生成
+
+### 视觉美学与交互升级 (Design & Added)
+- **汲取 GitHub 经典开源古诗词项目美学精髓（《几枝 / jizhi》《京墨 / jingmo》《吟诗 / yinshi》）**：
+  - **水墨远山层峦背景 (`public/index.html`, `public/styles.css`)**：零外部资源纯矢量 SVG 三重远山烟岚与远空飞鸿点景，随所选传统色主题实时流转色阶。
+  - **四套中国传统色主题与系统栏联动 (`public/index.html`, `public/styles.css`, `public/app.js`, `MainActivity.kt`)**：在原有「宣纸（缟羽朱砂）」「竹青（宋瓷缥碧）」「夜读（玄墨松烟）」基础上新增第四套 **「黛蓝（潇湘远山）」** 传统色主题，并同步适配 Android 状态栏/导航栏底色与图标明暗。
+  - **宋刻古籍书笺舞台与金石印章 (`public/index.html`, `public/styles.css`, `public/app.js`)**：为「开卷雅荐」舞台与精读视窗引入宋刻本四角回纹框（`.book-frame` / `.frame-corner`）、**二十四节气岁时栏头**（`#season-kicker` 自动按当日公历日期匹配立春至大寒二十四节气）、鱼尾纹分隔符（`.fishetail-divider`）、朱红金石体裁印章与作者闲章（`.seal` / `.rec-genre-seal` / `.author-seal`）、药丸式快速检索条、宋版纸签样式诗卡、名家首字印徽卡片与竹简风词牌卡片，同时去重冗余选本标签（`dedupPoemTags`）。
+  - **高清「诗词书签雅笺」PNG 生成与保存 (`public/index.html`, `public/app.js`, `MainActivity.kt`)**：在开卷雅荐与精读弹窗新增 **`✦ 生成雅笺`** 按钮及预览弹窗（`<dialog id="card-dialog">`），基于 HTML5 Canvas 离线绘制 800px 高清宣纸/远山/双线宋框/朱文方印书签长图；桌面端一键下载 PNG，Android 端新增 `AndroidBridge.saveImageDataUrl()` 通过 `MediaStore` 直接保存至手机系统相册（`Pictures/中华古典诗词全库`）。
+
+---
+
 ## [v1.0.3] - 2026-12-16 — 百倍级冷启动提速、全栈代码精简与内置检查更新/发布页直达
 
 ### 新增 (Added)

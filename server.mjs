@@ -8,7 +8,7 @@ import { toSimp, toTrad, buildFtsQuery } from './scripts/text-utils.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DB_PATH = path.join(__dirname, 'data', 'poetry.db');
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
