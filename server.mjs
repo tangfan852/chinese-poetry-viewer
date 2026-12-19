@@ -8,7 +8,7 @@ import { toSimp, toTrad, buildFtsQuery } from './scripts/text-utils.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DB_PATH = path.join(__dirname, 'data', 'poetry.db');
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -45,6 +45,10 @@ function sendJson(res, status, data) {
     'Cache-Control': 'no-store',
   });
   res.end(typeof data === 'string' ? data : JSON.stringify(data));
+}
+
+function escapeLikePattern(str) {
+  return String(str || '').replace(/[\\%_]/g, '\\$&');
 }
 
 function dedupBioText(raw) {
@@ -172,13 +176,13 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
     return val;
   }
 
-  function pickFromCollections(cols, excludeSet, maxLen = 2400) {
+  function pickFromCollections(cols, excludeSet, maxLen = 2400, predicate = null) {
     const ranges = cols.map(getCollectionRange).filter((r) => r && r.span > 0);
     if (ranges.length === 0) return null;
     const totalSpan = ranges.reduce((acc, r) => acc + r.span, 0);
     const s = getStmts();
 
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 16; attempt++) {
       let ticket = Math.floor(Math.random() * totalSpan);
       let targetId = ranges[0].minId;
       for (const r of ranges) {
@@ -188,9 +192,11 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
         }
         ticket -= r.span;
       }
-      if (excludeSet && excludeSet.has(targetId) && attempt < 8) continue;
+      if (excludeSet && excludeSet.has(targetId) && attempt < 12) continue;
       const row = s.byId.get(targetId);
-      if (row && (!maxLen || row.paragraphs_s.length <= maxLen || attempt === 9)) {
+      if (!row) continue;
+      if (predicate && !predicate(row) && attempt < 15) continue;
+      if (!maxLen || row.paragraphs_s.length <= maxLen || attempt === 15) {
         return row;
       }
     }
@@ -272,9 +278,10 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
       row = pickFromCollections(SHI_FEATURED_COLS, excludeSet, 2400);
     } else {
       const useHuajian = Math.random() < 0.25;
+      const isCiRow = (r) => Boolean(r.rhythmic_s) || r.collection !== '纳兰性德';
       row =
-        pickFromCollections(useHuajian ? ['花间集'] : CI_CORE_COLS, excludeSet, 2400) ||
-        pickFromCollections(CI_CORE_COLS, excludeSet, 2400);
+        pickFromCollections(useHuajian ? ['花间集'] : CI_CORE_COLS, excludeSet, 2400, isCiRow) ||
+        pickFromCollections(['宋词三百首', '南唐二主词'], excludeSet, 2400);
     }
     if (!row) row = pickFromCollections(ANTHOLOGY_COLS, excludeSet, 0);
     if (!row) return null;
@@ -296,18 +303,20 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
     }
     const rec = buildRecommendation('any', 'featured', new Set(), 'simp');
     const bootJson = JSON.stringify({ version: APP_VERSION, stats: overview, rec }).replace(/</g, '\\u003c');
-    const hydrated = htmlTpl.replace('</head>', `<script>window.__BOOT__=${bootJson};</script></head>`);
+    const hydrated = htmlTpl.replace('</head>', () => `<script>window.__BOOT__=${bootJson};</script></head>`);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(hydrated);
   }
 
   const server = http.createServer((req, res) => {
     const startNs = performance.now();
-    const url = new URL(req.url || '/', 'http://127.0.0.1');
-    const pathname = decodeURIComponent(url.pathname);
-    const script = url.searchParams.get('script') === 'trad' ? 'trad' : 'simp';
-
     try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      const pathname = decodeURIComponent(url.pathname);
+      if (pathname.includes('\0')) {
+        return sendJson(res, 400, { error: 'Invalid path' });
+      }
+      const script = url.searchParams.get('script') === 'trad' ? 'trad' : 'simp';
       if (pathname === '/' || pathname === '/index.html') {
         return serveIndexWithBoot(res);
       }
@@ -461,7 +470,7 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
 
         const conds = ['poem_count > 0'];
         const params = [];
-        if (q) { conds.push('name_s LIKE ?'); params.push(`%${q}%`); }
+        if (q) { conds.push("name_s LIKE ? ESCAPE '\\'"); params.push(`%${escapeLikePattern(q)}%`); }
         if (dynasty) { conds.push('dynasty = ?'); params.push(dynasty); }
         if (hasBioOnly) conds.push("bio_s != ''");
 
@@ -493,7 +502,7 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
 
       const targetRel = pathname.replace(/^\/+/, '');
       const resolved = path.resolve(PUBLIC_DIR, targetRel);
-      if (!resolved.startsWith(PUBLIC_DIR)) {
+      if (resolved !== PUBLIC_DIR && !resolved.startsWith(PUBLIC_DIR + path.sep)) {
         res.writeHead(403);
         return res.end('Forbidden');
       }
@@ -512,8 +521,11 @@ export function createPoetryServer(dbPath = DEFAULT_DB_PATH) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
     } catch (err) {
+      if (err instanceof URIError || err?.code === 'ERR_INVALID_URL') {
+        return sendJson(res, 400, { error: 'Bad Request: malformed URL' });
+      }
       console.error('Request error:', err);
-      sendJson(res, 500, { error: 'Internal Server Error' });
+      if (!res.headersSent) sendJson(res, 500, { error: 'Internal Server Error' });
     }
   });
 

@@ -100,6 +100,21 @@ try {
   assert.equal(baiBio.indexOf('白居易，字乐天'), baiBio.lastIndexOf('白居易，字乐天'), 'Expected deduplicated biography');
   console.log(`Recommend check OK: any=${recAny.genreLabel}:${recAny.poem.title}, shi=${recShi.poem.title}, ci=${recCi.poem.title}, bioDedupLen=${baiBio.length}`);
 
+  // 12. Security & robustness regressions (malformed URL, LIKE wildcards, pure-ci sampling)
+  const badUrlRes = await fetch(`${BASE}/%E0%A4%A`);
+  assert.equal(badUrlRes.status, 400, `Expected 400 for malformed URL, got ${badUrlRes.status}`);
+  const likeWildcard = await getJson('/api/authors?q=%25&has_bio=0');
+  assert.equal(likeWildcard.total, 0, 'Unescaped % wildcard should not match all authors');
+  const likeUnderscore = await getJson('/api/authors?q=_&has_bio=0');
+  assert.equal(likeUnderscore.total, 0, 'Unescaped _ wildcard should not match all authors');
+  for (let i = 0; i < 40; i++) {
+    const ci = await getJson('/api/recommend?genre=ci');
+    assert.ok(
+      Boolean(ci.poem.rhythmic) || ['宋词三百首', '南唐二主词', '花间集'].includes(ci.poem.collection),
+      `CI recommend leaked non-ci poem: ${ci.poem.collection} ${ci.poem.title}`
+    );
+  }
+
   console.log('ALL VERIFICATIONS PASSED!');
 } finally {
   server.close();

@@ -117,12 +117,17 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         return res
     }
 
-    private fun pickFromCollections(cols: List<String>, excludeSet: Set<Int>, maxLen: Int): PoemRow? {
+    private fun pickFromCollections(
+        cols: List<String>,
+        excludeSet: Set<Int>,
+        maxLen: Int,
+        predicate: ((PoemRow) -> Boolean)? = null
+    ): PoemRow? {
         val ranges = cols.mapNotNull { getCollectionRange(it) }.filter { it.span > 0 }
         if (ranges.isEmpty()) return null
         val totalSpan = ranges.sumOf { it.span }
 
-        for (attempt in 0 until 10) {
+        for (attempt in 0 until 16) {
             var ticket = Random.nextInt(totalSpan)
             var targetId = ranges[0].minId
             for (r in ranges) {
@@ -132,9 +137,10 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
                 }
                 ticket -= r.span
             }
-            if (excludeSet.contains(targetId) && attempt < 8) continue
-            val row = getPoemById(targetId)
-            if (row != null && (maxLen <= 0 || row.paragraphsJson.length <= maxLen || attempt == 9)) {
+            if (excludeSet.contains(targetId) && attempt < 12) continue
+            val row = getPoemById(targetId) ?: continue
+            if (predicate != null && !predicate(row) && attempt < 15) continue
+            if (maxLen <= 0 || row.paragraphsJson.length <= maxLen || attempt == 15) {
                 return row
             }
         }
@@ -167,7 +173,9 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             pickedGenre == "shi" -> pickFromCollections(SHI_FEATURED_COLS, excludeSet, 2400)
             else -> {
                 val firstPool = if (Random.nextDouble() < 0.25) listOf("花间集") else CI_CORE_COLS
-                pickFromCollections(firstPool, excludeSet, 2400) ?: pickFromCollections(CI_CORE_COLS, excludeSet, 2400)
+                val isCiRow: (PoemRow) -> Boolean = { it.rhythmic.isNotEmpty() || it.collection != "纳兰性德" }
+                pickFromCollections(firstPool, excludeSet, 2400, isCiRow)
+                    ?: pickFromCollections(listOf("宋词三百首", "南唐二主词"), excludeSet, 2400)
             }
         }
         if (row == null) row = pickFromCollections(ANTHOLOGY_COLS, excludeSet, 0)
@@ -249,9 +257,9 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val author = (uri.getQueryParameter("author") ?: "").trim()
         val rhythmic = (uri.getQueryParameter("rhythmic") ?: "").trim()
         val includeEditions = uri.getQueryParameter("include_editions") == "1"
-        val page = max(1, uri.getQueryParameter("page")?.toIntOrNull() ?: 1)
+        val page = max(1, min(1_000_000, uri.getQueryParameter("page")?.toIntOrNull() ?: 1))
         val pageSize = min(50, max(1, uri.getQueryParameter("pageSize")?.toIntOrNull() ?: 20))
-        val offset = (page - 1) * pageSize
+        val offset = (page - 1L) * pageSize.toLong()
 
         val dedupOnly = collection.isEmpty() && !includeEditions
         val conds = ArrayList<String>()
@@ -290,7 +298,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             val whereClause = (listOf("poems_fts MATCH ?") + conds).joinToString(" AND ")
             val ftsParams = ArrayList<Any>(params.size + 1).apply { add(fts.matchExpr); addAll(params) }
             val orderClause = if (fts.isSingleChar) "" else "ORDER BY bm25(poems_fts, 10.0, 8.0, 6.0, 1.0)"
-            val listArgs = ArrayList<Any>(ftsParams).apply { add(pageSize.toLong()); add(offset.toLong()) }
+            val listArgs = ArrayList<Any>(ftsParams).apply { add(pageSize.toLong()); add(offset) }
 
             withBoundStmt(
                 "SELECT $POEM_COLS FROM poems_fts JOIN poems p ON p.id = poems_fts.rowid WHERE $whereClause $orderClause LIMIT ? OFFSET ?",
@@ -307,7 +315,7 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             totalCapped = rawCount > 10000
         } else {
             val whereSql = if (conds.isNotEmpty()) "WHERE ${conds.joinToString(" AND ")}" else ""
-            val listArgs = ArrayList<Any>(params).apply { add(pageSize.toLong()); add(offset.toLong()) }
+            val listArgs = ArrayList<Any>(params).apply { add(pageSize.toLong()); add(offset) }
 
             withBoundStmt("SELECT $POEM_COLS FROM poems p $whereSql ORDER BY p.id ASC LIMIT ? OFFSET ?", listArgs) { stmt ->
                 while (stmt.step()) itemsArr.put(poemRowToJson(readPoemRow(stmt)))
@@ -344,18 +352,18 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
         val q = (uri.getQueryParameter("q") ?: "").trim()
         val dynasty = (uri.getQueryParameter("dynasty") ?: "").trim()
         val hasBioOnly = uri.getQueryParameter("has_bio") == "1"
-        val page = max(1, uri.getQueryParameter("page")?.toIntOrNull() ?: 1)
+        val page = max(1, min(1_000_000, uri.getQueryParameter("page")?.toIntOrNull() ?: 1))
         val pageSize = min(60, max(1, uri.getQueryParameter("pageSize")?.toIntOrNull() ?: 36))
-        val offset = (page - 1) * pageSize
+        val offset = (page - 1L) * pageSize.toLong()
 
         val conds = ArrayList<String>().apply { add("poem_count > 0") }
         val params = ArrayList<Any>()
-        if (q.isNotEmpty()) { conds.add("name_s LIKE ?"); params.add("%$q%") }
+        if (q.isNotEmpty()) { conds.add("name_s LIKE ? ESCAPE '\\'"); params.add("%${escapeLikePattern(q)}%") }
         if (dynasty.isNotEmpty()) { conds.add("dynasty = ?"); params.add(dynasty) }
         if (hasBioOnly) conds.add("bio_s != ''")
 
         val whereSql = conds.joinToString(" AND ")
-        val listArgs = ArrayList<Any>(params).apply { add(pageSize.toLong()); add(offset.toLong()) }
+        val listArgs = ArrayList<Any>(params).apply { add(pageSize.toLong()); add(offset) }
         val items = JSONArray()
 
         withBoundStmt(
@@ -615,6 +623,9 @@ class PoetryApiServer(dbFile: File) : AutoCloseable {
             }
             return FtsBuildResult(exprs.joinToString(" AND "), keptTerms, exprs.size == 1 && totalTokens == 1)
         }
+
+        private fun escapeLikePattern(raw: String): String =
+            raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
         private fun dedupBioText(raw: String): String {
             if (raw.isBlank()) return ""

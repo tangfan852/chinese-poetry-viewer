@@ -512,7 +512,10 @@ class MainActivity : AppCompatActivity() {
                 val commaIdx = dataUrl.indexOf(',')
                 if (commaIdx < 0) return false
                 val bytes = Base64.decode(dataUrl.substring(commaIdx + 1), Base64.DEFAULT)
-                val cleanName = fileName.ifBlank { "poem_card_${System.currentTimeMillis()}.png" }
+                val rawName = fileName.ifBlank { "poem_card_${System.currentTimeMillis()}.png" }
+                val cleanName = rawName.replace(Regex("[\\\\/:*?\"<>|\\s\\u0000-\\u001F]+"), "_").trim('_', '.').ifBlank {
+                    "poem_card_${System.currentTimeMillis()}.png"
+                }.let { if (it.endsWith(".png", ignoreCase = true)) it else "$it.png" }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
@@ -523,11 +526,20 @@ class MainActivity : AppCompatActivity() {
                     }
                     val resolver = activity.contentResolver
                     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-                    resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
-                    values.clear()
-                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
-                    resolver.update(uri, values, null, null)
-                    true
+                    try {
+                        val out = resolver.openOutputStream(uri) ?: run {
+                            resolver.delete(uri, null, null)
+                            return false
+                        }
+                        out.use { it.write(bytes) }
+                        values.clear()
+                        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                        true
+                    } catch (_: Exception) {
+                        try { resolver.delete(uri, null, null) } catch (_: Exception) {}
+                        false
+                    }
                 } else {
                     val outFile = File(activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES), cleanName)
                     outFile.outputStream().use { it.write(bytes) }
@@ -544,6 +556,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.0.6"
+        private const val APP_VERSION = "1.0.7"
     }
 }

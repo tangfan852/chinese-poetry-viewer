@@ -19,7 +19,7 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.0.6';
+  '1.0.7';
 
 const state = {
   view: 'recommend',
@@ -64,14 +64,24 @@ function escapeHtml(str) {
 }
 
 function highlightText(str, terms = []) {
-  const safe = escapeHtml(str);
-  const valid = (terms || []).map((t) => String(t || '').trim()).filter(Boolean);
-  if (!valid.length) return safe;
+  const raw = String(str ?? '');
+  const valid = Array.from(new Set((terms || []).map((t) => String(t || '').trim()).filter(Boolean)));
+  if (!valid.length) return escapeHtml(raw);
   const pattern = valid
     .sort((a, b) => b.length - a.length)
-    .map((t) => escapeHtml(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|');
-  return safe.replace(new RegExp(`(${pattern})`, 'g'), '<mark>$1</mark>');
+  // Match on raw plain text BEFORE escaping so HTML entities (&amp;, &quot;) are never corrupted
+  const re = new RegExp(`(${pattern})`, 'g');
+  let out = '';
+  let lastIndex = 0;
+  for (const m of raw.matchAll(re)) {
+    out += escapeHtml(raw.slice(lastIndex, m.index));
+    out += `<mark>${escapeHtml(m[0])}</mark>`;
+    lastIndex = m.index + m[0].length;
+  }
+  out += escapeHtml(raw.slice(lastIndex));
+  return out;
 }
 
 function isProsePoem(poem) {
@@ -176,7 +186,7 @@ function renderRubyText(text) {
   for (const ch of str) {
     const py = window.getRarePinyin(ch);
     if (py) {
-      out += `<ruby class="rare-ruby">${ch}<rp>(</rp><rt>${py}</rt><rp>)</rp></ruby>`;
+      out += `<ruby class="rare-ruby">${escapeHtml(ch)}<rp>(</rp><rt>${escapeHtml(py)}</rt><rp>)</rp></ruby>`;
     } else {
       out += escapeHtml(ch);
     }
@@ -504,7 +514,9 @@ function acceptRecommendation(data) {
   renderRecommendationStage();
 }
 
+let recReqSeq = 0;
 async function loadRecommendation() {
+  const seq = ++recReqSeq;
   const article = $('rec-article');
   if (!state.currentRec && article) article.innerHTML = '<p class="rec-loading">正在为您挑选一首佳作…</p>';
   const params = new URLSearchParams({
@@ -514,20 +526,36 @@ async function loadRecommendation() {
     exclude: getRecentRecIds().join(','),
     _t: String(Date.now()),
   });
-  acceptRecommendation(await fetchJson(`/api/recommend?${params.toString()}`));
+  try {
+    const data = await fetchJson(`/api/recommend?${params.toString()}`);
+    if (seq !== recReqSeq) return;
+    acceptRecommendation(data);
+  } catch (err) {
+    if (seq !== recReqSeq) return;
+    console.error('loadRecommendation error:', err);
+    if (!state.currentRec && article) article.innerHTML = '<p class="rec-loading">加载推荐失败，请重试。</p>';
+    else showToast('换一首失败，请稍后重试');
+  }
 }
 
 async function loadSpecificIntoRecommend(id) {
-  const data = await fetchJson(`/api/poems/${id}?script=${state.script}`);
-  const isCi = Boolean(data.poem.rhythmic) || CI_COLS.has(data.poem.collectionKey || data.poem.collection);
-  state.currentRec = {
-    ...data,
-    genre: isCi ? 'ci' : 'shi',
-    genreLabel: state.script === 'trad' ? (isCi ? '詞' : '詩') : isCi ? '词' : '诗',
-    pool: state.recPool,
-  };
-  renderRecommendationStage();
-  $('recommend-stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const seq = ++recReqSeq;
+  try {
+    const data = await fetchJson(`/api/poems/${id}?script=${state.script}`);
+    if (seq !== recReqSeq) return;
+    const isCi = Boolean(data.poem.rhythmic) || CI_COLS.has(data.poem.collectionKey || data.poem.collection);
+    state.currentRec = {
+      ...data,
+      genre: isCi ? 'ci' : 'shi',
+      genreLabel: state.script === 'trad' ? (isCi ? '詞' : '詩') : isCi ? '词' : '诗',
+      pool: state.recPool,
+    };
+    renderRecommendationStage();
+    $('recommend-stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    console.error('loadSpecificIntoRecommend error:', err);
+    showToast('加载该篇失败，请重试');
+  }
 }
 
 function updateRecBookmarkBtn() {
@@ -612,16 +640,24 @@ function openPoemShareCard(poem) {
   const titleLines = wrapCanvasLines(ctx, poem.title, W - 180);
 
   const isProse = isProsePoem(poem);
-  const rawParas = splitLongVerseSentences(poem.paragraphs, isProse).slice(0, 14);
-  const truncated = splitLongVerseSentences(poem.paragraphs, isProse).length > 14;
+  const allLines = splitLongVerseSentences(poem.paragraphs, isProse);
+  const rawParas = allLines.slice(0, 14);
+  let truncated = allLines.length > 14;
   ctx.font = `400 28px ${serif}`;
   const verseLines = [];
   for (const p of rawParas) {
-    for (const wl of wrapCanvasLines(ctx, p, W - 170)) verseLines.push(wl);
+    for (const wl of wrapCanvasLines(ctx, p, W - 170)) {
+      if (verseLines.length >= 22) {
+        truncated = true;
+        break;
+      }
+      verseLines.push(wl);
+    }
+    if (verseLines.length >= 22) break;
   }
   if (truncated) verseLines.push('……');
 
-  const H = Math.max(880, 340 + titleLines.length * 52 + verseLines.length * 54 + 180);
+  const H = Math.min(2000, Math.max(880, 340 + titleLines.length * 52 + verseLines.length * 54 + 180));
   canvas.width = W;
   canvas.height = H;
 
@@ -730,7 +766,14 @@ function savePoemShareCard() {
   if (!canvas || !poem) return;
   const safeTitle = String(poem.title || '诗词').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 24);
   const filename = `诗词雅笺_${safeTitle}.png`;
-  const dataUrl = canvas.toDataURL('image/png');
+  let dataUrl;
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+  } catch (err) {
+    console.error('savePoemShareCard error:', err);
+    showToast('生成图片失败，请重试');
+    return;
+  }
 
   if (IS_ANDROID && typeof window.AndroidBridge?.saveImageDataUrl === 'function') {
     const ok = window.AndroidBridge.saveImageDataUrl(dataUrl, filename);
@@ -930,9 +973,11 @@ function renderPagination(containerId, page, pageSize, total, onPageChange) {
   });
 }
 
+let searchReqSeq = 0;
 let currentGridItems = new Map();
 
 async function runSearch() {
+  const seq = ++searchReqSeq;
   const statsEl = $('result-stats');
   statsEl.textContent = '检索中…';
   renderActiveChips();
@@ -953,7 +998,16 @@ async function runSearch() {
     pageSize: String(state.pageSize),
   });
 
-  const data = await fetchJson(`/api/search?${params.toString()}`);
+  let data;
+  try {
+    data = await fetchJson(`/api/search?${params.toString()}`);
+  } catch (err) {
+    if (seq !== searchReqSeq) return;
+    console.error('runSearch error:', err);
+    statsEl.textContent = '检索失败，请稍后重试';
+    return;
+  }
+  if (seq !== searchReqSeq) return;
   renderFeaturedCard();
 
   const banner = $('author-banner');
@@ -1014,7 +1068,11 @@ function syncSearchAndSidebar() {
 function jumpToAuthor(authorKey) {
   if (!authorKey) return;
   const dialog = $('reader-dialog');
-  if (dialog?.open) dialog.close();
+  if (dialog?.open) {
+    dialog.close();
+    // Intentional programmatic close for navigation should not suppress normal toolbar interactions
+    suppressUnderlyingClickUntil = 0;
+  }
   state.author = authorKey;
   state.page = 1;
   state.searchLoaded = true;
@@ -1024,8 +1082,19 @@ function jumpToAuthor(authorKey) {
 }
 
 // --- Reader Modal ---
+let readerReqSeq = 0;
 async function openReaderById(id) {
-  openReaderWithPayload(await fetchJson(`/api/poems/${id}?script=${state.script}`));
+  if (!Number.isInteger(id) || id <= 0) return;
+  const seq = ++readerReqSeq;
+  try {
+    const payload = await fetchJson(`/api/poems/${id}?script=${state.script}`);
+    if (seq !== readerReqSeq) return;
+    openReaderWithPayload(payload);
+  } catch (err) {
+    if (seq !== readerReqSeq) return;
+    console.error('openReaderById error:', err);
+    showToast('加载诗词详情失败，请重试');
+  }
 }
 
 function openReaderWithPayload(payload) {
@@ -1075,7 +1144,9 @@ function renderReaderModal() {
 }
 
 // --- Authors, Rhythmics & Bookmarks Directories ---
+let authorReqSeq = 0;
 async function loadAuthorsDirectory() {
+  const seq = ++authorReqSeq;
   const params = new URLSearchParams({
     q: state.authorQuery,
     dynasty: state.authorDynasty,
@@ -1084,7 +1155,16 @@ async function loadAuthorsDirectory() {
     page: String(state.authorPage),
     pageSize: '36',
   });
-  const data = await fetchJson(`/api/authors?${params.toString()}`);
+  let data;
+  try {
+    data = await fetchJson(`/api/authors?${params.toString()}`);
+  } catch (err) {
+    if (seq !== authorReqSeq) return;
+    console.error('loadAuthorsDirectory error:', err);
+    $('author-stats').textContent = '加载作者目录失败，请重试';
+    return;
+  }
+  if (seq !== authorReqSeq) return;
   $('author-stats').textContent = `共 ${data.total.toLocaleString()} 位作者 · ${data.elapsedMs} ms`;
 
   $('author-grid').innerHTML = data.items.length
@@ -1093,7 +1173,7 @@ async function loadAuthorsDirectory() {
           (a) => `<article class="author-card" data-jump-author="${escapeHtml(a.nameKey)}">
             <div class="author-card-head">
               <div class="author-title-wrap">
-                <span class="author-monogram" aria-hidden="true">${escapeHtml(a.name.slice(0, 1))}</span>
+                <span class="author-monogram" aria-hidden="true">${escapeHtml(Array.from(a.name || '')[0] || '')}</span>
                 <h3>${escapeHtml(a.name)}</h3>
               </div>
               <span class="pill-badge">${escapeHtml(a.dynasty)} · ${a.poemCount.toLocaleString()} 篇</span>
@@ -1280,16 +1360,24 @@ function initDialogClosePriority() {
     }
   });
 
-  // Capture-phase priority guard: closing a modal always wins over clicking any underlying poem card or button
+  // Capture-phase priority guard: closing a modal always wins over clicking any underlying poem card/list item
+  // without blocking deliberate navigation tabs, toolbar buttons, or controls inside another open dialog.
   document.addEventListener('click', (e) => {
+    const topDialog = getTopOpenDialog();
     if (performance.now() < suppressUnderlyingClickUntil) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      return;
+      const targetEl = e.target instanceof Element ? e.target : null;
+      const isInsideOpenDialog = Boolean(topDialog && targetEl && topDialog.contains(targetEl) && !(e.target === topDialog && isOutsideDialogRect(e, topDialog)));
+      const hitsUnderlyingContent = Boolean(
+        targetEl && targetEl.closest('.poem-card[data-poem-id], .author-card[data-jump-author], [data-rhythmic], [data-bookmark-id]')
+      );
+      if (!isInsideOpenDialog && hitsUnderlyingContent) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
     }
 
-    const topDialog = getTopOpenDialog();
     if (!topDialog) return;
 
     const clickedOutside = !topDialog.contains(e.target) || (e.target === topDialog && isOutsideDialogRect(e, topDialog));
@@ -1558,11 +1646,19 @@ function initEvents() {
 
   $('btn-random-featured').addEventListener('click', async () => {
     closeFilterDrawerOnMobile();
-    openReaderWithPayload(await fetchJson(`/api/random?mode=featured&script=${state.script}`));
+    try {
+      openReaderWithPayload(await fetchJson(`/api/random?mode=featured&script=${state.script}`));
+    } catch {
+      showToast('随机赏读加载失败，请重试');
+    }
   });
   $('btn-random-all').addEventListener('click', async () => {
     closeFilterDrawerOnMobile();
-    openReaderWithPayload(await fetchJson(`/api/random?mode=all&script=${state.script}`));
+    try {
+      openReaderWithPayload(await fetchJson(`/api/random?mode=all&script=${state.script}`));
+    } catch {
+      showToast('全库盲盒加载失败，请重试');
+    }
   });
   $('btn-refresh-featured').addEventListener('click', () => loadFeaturedPoem('featured'));
   $('btn-open-featured').addEventListener('click', () => { if (state.featuredPoem) openReaderWithPayload(state.featuredPoem); });

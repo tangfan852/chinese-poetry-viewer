@@ -4,6 +4,28 @@
 
 ---
 
+## [v1.0.7] - 2026-12-20 — 暴力压测与全栈 Bug 专项修复（防崩溃、防实体损坏、防竞态、纯词过滤、防溢出）
+
+### 修复与加固 (Fixed & Hardened)
+- **服务端安全与防崩溃 (`server.mjs`)**：
+  - **[CRITICAL] 修复畸形 URL 直接击溃服务进程**：将 `new URL(...)` 与 `decodeURIComponent(url.pathname)` 移入 `try/catch`，拒绝 `\0` 空字节路径并返回 `400 Bad Request`（修复 `/%E0%A4%A` 抛出未捕获 `URIError` 导致进程退出的问题）。
+  - **[HIGH] 修复静态目录前缀校验边界**：将 `!resolved.startsWith(PUBLIC_DIR)` 加固为 `resolved !== PUBLIC_DIR && !resolved.startsWith(PUBLIC_DIR + path.sep)`，防止同前缀兄弟目录绕过。
+  - **[LOW] 加固 `window.__BOOT__` 内联注入**：`htmlTpl.replace('</head>', () => ...)` 改为函数回调替换，杜绝 JSON 含 `$&` / `$$` 等特殊替换序列时损坏内联脚本。
+- **检索、推荐与 Android SQLite 修复 (`server.mjs`, `PoetryApiServer.kt`, `MainActivity.kt`)**：
+  - **[MEDIUM] 转义作者 `LIKE` 查询通配符**：双端对 `%`、`_`、`\` 使用 `ESCAPE '\'` 转义，修复搜索 `%` 或 `_` 误命中全库全部 13,786 位作者的问题。
+  - **[MEDIUM] 修正「只荐宋词」误抽古诗**：`纳兰性德` 文集中混有 27 篇无词牌纯古诗（如《雄县观鱼》《古北口》），双端在 `genre=ci` 抽样时新增词牌校验 predicate，确保只推荐真正的词作。
+  - **[MEDIUM] 修复 Android `offset` 32 位整数溢出**：`PoetryApiServer.kt` 中 `page` 钳制上限 `1_000_000` 并改用 `Long` 计算 `offset`，避免超大页码溢出成负数导致 SQLite 异常。
+  - **[MEDIUM] 加固 `MainActivity.saveImageDataUrl`**：清洗文件名中的非法/控制字符，并在 `openOutputStream(uri)` 返回空或写入异常时自动删除 `MediaStore` pending 记录，防止手机相册残留 0 字节幽灵图片。
+- **前端渲染、防误触与竞态修复 (`public/app.js`)**：
+  - **[HIGH] 精细化弹窗「关闭优先」护盾**：修复 380 ms 全局屏蔽误吞「跳到作者」导航与顶部栏按钮点击的问题，改为关闭后仅拦截穿透到底层诗卡/作者卡/词牌/收藏按钮的幽灵点击，同时保证 `jumpToAuthor` 主动跳转不被拦截。
+  - **[HIGH] 修复异步请求竞态与缺失错误捕获**：为推荐、检索、精读弹窗、作者目录引入请求序号（seq）守卫，快速连点切换时丢弃过期响应；并补齐 `try/catch` 友好提示。
+  - **[MEDIUM] 修复 `highlightText` 破坏 HTML 实体**：改为先在原始纯文本上切分匹配片段再分别做 `escapeHtml`，彻底修复搜索 `amp`、`quot` 等时把 `&amp;`、`&quot;` 拆成 `&<mark>amp</mark>;` 乱码的问题。
+  - **[MEDIUM] 加固超长诗雅笺导出与罕见字姓氏徽章**：`openPoemShareCard` 增加换行总数上限（22 行）与画布最大高度上限（2000 px）防止超长典籍（如《文字蒙求》3 万字）爆内存；`author-monogram` 改用 `Array.from(a.name)[0]` 正确提取 Unicode 代理对汉字；`renderRubyText` 补齐 `escapeHtml`。
+- **CI 发布说明同步 (`.github/workflows/build-android.yml`)**：
+  - 更新 GitHub Release 模板文案，同步四套传统色主题、宋刻美学、9,002 生僻字注音与雅笺导出特性。
+
+---
+
 ## [v1.0.6] - 2026-12-20 — 全库 9,002 生僻字纯离线拼音注音（`<ruby>` 简繁双版适配）
 
 ### 新增 (Added)
