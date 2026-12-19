@@ -19,7 +19,7 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.0.7';
+  '1.7.1';
 
 const state = {
   view: 'recommend',
@@ -1477,7 +1477,6 @@ function initEvents() {
   });
 
   $('btn-open-update').addEventListener('click', openUpdateDialog);
-  $('footer-check-update').addEventListener('click', openUpdateDialog);
   $('btn-recheck-update').addEventListener('click', checkLatestRelease);
 
   $('rec-card-btn').addEventListener('click', () => openPoemShareCard(state.currentRec?.poem));

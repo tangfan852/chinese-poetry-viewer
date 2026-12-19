@@ -4,6 +4,15 @@
 
 ---
 
+## [v1.7.1] - 2026-12-20 — 移除主页底部页脚栏，界面更纯净
+
+### 修改 (Changed)
+- **移除主页底部页脚横线及说明文字 (`public/index.html`, `public/styles.css`, `public/app.js`)**：
+  - 删除 `<footer class="site-footer">`（含顶部分隔线、上游仓库文字、Releases 链接与重复的「检查更新」按钮）及其样式和事件绑定；顶部右上角「更新」按钮保留不变，上游开源仓库 `chinese-poetry/chinese-poetry`（MIT）署名继续完整保留在 `README.md`、`CHANGELOG.md` 与 GitHub Releases 说明中。
+  - 版本号更新至 `1.7.1`（`versionCode = 9`）。
+
+---
+
 ## [v1.0.7] - 2026-12-20 — 暴力压测与全栈 Bug 专项修复（防崩溃、防实体损坏、防竞态、纯词过滤、防溢出）
 
 ### 修复与加固 (Fixed & Hardened)

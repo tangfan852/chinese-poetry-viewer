@@ -1426,7 +1426,7 @@ dialog::backdrop {
 .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .update-actions > * { flex: 1 1 auto; }
 
-/* Footer, Empty State & Toast */
+/* Empty State & Toast */
 .empty-state {
   grid-column: 1 / -1;
   background: var(--bg-elevated);
@@ -1436,24 +1436,6 @@ dialog::backdrop {
   text-align: center;
   color: var(--text-muted);
 }
-
-.site-footer {
-  position: relative;
-  z-index: 1;
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 16px 20px 34px;
-  border-top: 1px solid var(--border);
-  text-align: center;
-  font-size: 0.81rem;
-  color: var(--text-faint);
-  font-family: system-ui, -apple-system, sans-serif;
-}
-
-.site-footer p { margin: 0; }
-.site-footer a, .link-btn { color: var(--accent); text-decoration: none; font-weight: 600; }
-.site-footer a:hover, .link-btn:hover { text-decoration: underline; }
-.link-btn { border: none; background: transparent; padding: 0 4px; font-size: inherit; }
 
 .toast {
   position: fixed;
