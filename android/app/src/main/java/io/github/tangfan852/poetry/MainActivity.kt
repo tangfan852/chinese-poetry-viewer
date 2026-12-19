@@ -401,7 +401,7 @@ class MainActivity : AppCompatActivity() {
                 else -> "application/octet-stream"
             }
 
-            if (cleanRel == "styles.css" || cleanRel == "app.js") {
+            if (cleanRel == "styles.css" || cleanRel == "app.js" || cleanRel == "rare-pinyin.js") {
                 val cached = assetCache.getOrPut(cleanRel) {
                     assets.open("www/$cleanRel").use { it.readBytes() }
                 }
@@ -544,6 +544,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.0.5"
+        private const val APP_VERSION = "1.0.6"
     }
 }

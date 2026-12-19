@@ -97,6 +97,8 @@
             <button type="button" class="seg-btn" data-rec-layout="vertical">竖排</button>
           </div>
 
+          <button type="button" class="outline-btn pinyin-toggle-btn is-active" data-pinyin-toggle aria-pressed="true" title="开关生僻字拼音注音">注音</button>
+
           <button type="button" class="primary-btn rec-refresh-btn" id="btn-next-recommend" title="快捷键：R">
             ↻ 换一首
           </button>
@@ -293,6 +295,7 @@
             <button type="button" class="seg-btn" id="font-reset-btn" aria-label="默认字号">A</button>
             <button type="button" class="seg-btn" id="font-inc-btn" aria-label="增大字号">A+</button>
           </div>
+          <button type="button" class="outline-btn pinyin-toggle-btn is-active" data-pinyin-toggle aria-pressed="true" title="开关生僻字拼音注音">注音</button>
         </div>
         <div class="reader-tool-right">
           <button type="button" class="outline-btn accent-outline-btn" id="reader-card-btn">✦ 雅笺</button>
@@ -340,7 +343,7 @@
 
       <div class="update-body">
         <div class="update-meta-row">
-          <span>当前版本：<strong id="update-current-ver">v1.0.5</strong></span>
+          <span>当前版本：<strong id="update-current-ver">v1.0.6</strong></span>
           <span class="update-status-pill" id="update-status-pill">待检查</span>
         </div>
 
@@ -374,6 +377,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="/rare-pinyin.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

@@ -19,13 +19,14 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.0.5';
+  '1.0.6';
 
 const state = {
   view: 'recommend',
   script: 'simp',
   theme: 'paper',
   layout: 'horizontal',
+  pinyin: true,
   fontScale: 1.25,
   recGenre: 'any',
   recPool: 'featured',
@@ -168,13 +169,29 @@ function splitLongVerseSentences(paragraphs, isProse) {
   return result;
 }
 
-function renderVerseParagraphsHtml(paragraphs, isProse) {
+function renderRubyText(text) {
+  const str = String(text ?? '');
+  if (!state.pinyin || typeof window.getRarePinyin !== 'function') return escapeHtml(str);
+  let out = '';
+  for (const ch of str) {
+    const py = window.getRarePinyin(ch);
+    if (py) {
+      out += `<ruby class="rare-ruby">${ch}<rp>(</rp><rt>${py}</rt><rp>)</rp></ruby>`;
+    } else {
+      out += escapeHtml(ch);
+    }
+  }
+  return out;
+}
+
+function renderVerseParagraphsHtml(paragraphs, isProse, withPinyin = false) {
+  const fmt = withPinyin ? renderRubyText : escapeHtml;
   return splitLongVerseSentences(paragraphs, isProse)
     .map((line) => {
-      if (isProse || line.length <= 18) return `<p>${escapeHtml(line)}</p>`;
+      if (isProse || line.length <= 18) return `<p>${fmt(line)}</p>`;
       const clauses = line.match(/[^，,；;：:、]+[，,；;：:、]?/gu);
-      if (!clauses || clauses.length <= 1) return `<p>${escapeHtml(line)}</p>`;
-      return `<p>${clauses.map((c) => `<span class="verse-seg">${escapeHtml(c)}</span>`).join('')}</p>`;
+      if (!clauses || clauses.length <= 1) return `<p>${fmt(line)}</p>`;
+      return `<p>${clauses.map((c) => `<span class="verse-seg">${fmt(c)}</span>`).join('')}</p>`;
     })
     .join('');
 }
@@ -214,6 +231,7 @@ function loadPrefs() {
     if (p) {
       if (VALID_THEMES.includes(p.theme)) state.theme = p.theme;
       if (['horizontal', 'vertical'].includes(p.layout)) state.layout = p.layout;
+      if (typeof p.pinyin === 'boolean') state.pinyin = p.pinyin;
       if (typeof p.fontScale === 'number') state.fontScale = Math.min(1.8, Math.max(0.95, p.fontScale));
       if (['any', 'shi', 'ci'].includes(p.recGenre)) state.recGenre = p.recGenre;
       if (['featured', 'all'].includes(p.recPool)) state.recPool = p.recPool;
@@ -235,6 +253,7 @@ function savePrefs() {
       JSON.stringify({
         theme: state.theme,
         layout: state.layout,
+        pinyin: state.pinyin,
         fontScale: state.fontScale,
         recGenre: state.recGenre,
         recPool: state.recPool,
@@ -417,6 +436,14 @@ function applyRecControls() {
   document.querySelectorAll('[data-rec-pool]').forEach((b) => b.classList.toggle('is-active', b.dataset.recPool === state.recPool));
 }
 
+function applyPinyinToggle() {
+  document.documentElement.classList.toggle('has-pinyin', state.pinyin);
+  document.querySelectorAll('[data-pinyin-toggle]').forEach((btn) => {
+    btn.classList.toggle('is-active', state.pinyin);
+    btn.setAttribute('aria-pressed', state.pinyin ? 'true' : 'false');
+  });
+}
+
 const mobileFilterMq =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(max-width: 900px)')
@@ -536,16 +563,16 @@ function renderRecommendationStage() {
       <span class="pill-badge">${escapeHtml(poem.collection)}</span>
       ${extraTags.map((t) => `<span class="tag-badge">${escapeHtml(t)}</span>`).join('')}
     </div>
-    <h2 class="rec-title ${longTitle ? 'is-long' : ''}">${escapeHtml(poem.title)}</h2>
+    <h2 class="rec-title ${longTitle ? 'is-long' : ''}">${renderRubyText(poem.title)}</h2>
     <div class="rec-byline">
       <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
-      <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
+      <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${renderRubyText(poem.author)}</button>
       <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
-      ${subInfo ? `<span>· ${escapeHtml(subInfo)}</span>` : ''}
+      ${subInfo ? `<span>· ${renderRubyText(subInfo)}</span>` : ''}
     </div>
     <div class="fishetail-divider" aria-hidden="true">❖</div>
     <div class="rec-verses ${isProse ? 'is-prose' : ''}">
-      ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
+      ${renderVerseParagraphsHtml(poem.paragraphs, isProse, true)}
     </div>
   `;
 
@@ -1029,18 +1056,18 @@ function renderReaderModal() {
   $('reader-article').innerHTML = `
     <div class="reader-poem-focus">
       <header class="reader-header">
-        <h1 class="reader-title ${longTitle ? 'is-long' : ''}" id="reader-title">${escapeHtml(poem.title)}</h1>
+        <h1 class="reader-title ${longTitle ? 'is-long' : ''}" id="reader-title">${renderRubyText(poem.title)}</h1>
         <div class="reader-byline">
           <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
-          <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
+          <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${renderRubyText(poem.author)}</button>
           <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
           <span class="pill-badge">${escapeHtml(poem.collection)}</span>
-          ${poem.section ? `<span>${escapeHtml(poem.section)}</span>` : ''}
+          ${poem.section ? `<span>${renderRubyText(poem.section)}</span>` : ''}
         </div>
         <div class="fishetail-divider" aria-hidden="true">❖</div>
       </header>
       <div class="reader-verses ${isProse ? 'is-prose' : ''}">
-        ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
+        ${renderVerseParagraphsHtml(poem.paragraphs, isProse, true)}
       </div>
     </div>
     ${extraHtml ? `<div class="reader-extra">${extraHtml}</div>` : ''}
@@ -1432,6 +1459,17 @@ function initEvents() {
     });
   });
 
+  document.querySelectorAll('[data-pinyin-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.pinyin = !state.pinyin;
+      savePrefs();
+      applyPinyinToggle();
+      if (state.currentRec) renderRecommendationStage();
+      if (state.currentReader && $('reader-dialog').open) renderReaderModal();
+      showToast(state.pinyin ? '已开启生僻字拼音注音' : '已关闭生僻字拼音注音');
+    });
+  });
+
   $('btn-next-recommend').addEventListener('click', loadRecommendation);
   $('rec-bookmark-btn').addEventListener('click', () => { if (state.currentRec) toggleBookmark(state.currentRec.poem.id, state.currentRec.poem); });
   $('rec-copy-btn').addEventListener('click', () => copyPoem(state.currentRec?.poem));
@@ -1587,6 +1625,7 @@ async function bootstrap() {
   applyTheme();
   applyScriptButtons();
   applyReaderLayout();
+  applyPinyinToggle();
   applyRecControls();
   syncFilterDrawerForViewport();
   syncBookmarkCount();

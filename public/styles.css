@@ -622,6 +622,47 @@ mark {
 .verse-seg { display: inline-block; max-width: 100%; }
 .is-vertical .verse-seg { display: inline; }
 
+/* 生僻字拼音注音 (<ruby>)：典雅小号声调注音，横排居上、竖排居右，选字复制不夹带拼音 */
+.rare-ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+.rare-ruby rt {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.46em;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--accent);
+  opacity: 0.88;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.has-pinyin .rec-verses,
+.has-pinyin .reader-verses {
+  line-height: 2.38;
+}
+
+.has-pinyin .rec-title,
+.has-pinyin .reader-title {
+  line-height: 1.62;
+}
+
+.pinyin-toggle-btn {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 999px;
+}
+
+.pinyin-toggle-btn.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .rec-loading { text-align: center; color: var(--text-muted); padding: 42px 0; }
 
 .recommend-footer {
@@ -1272,7 +1313,12 @@ dialog::backdrop {
   margin: 0;
   max-width: none;
   text-align: start;
-  line-height: 2.22;
+  line-height: 2.35;
+}
+
+.is-vertical .rare-ruby rt {
+  font-size: 0.44em;
+  text-orientation: mixed;
 }
 
 .reader-scroll-area.is-vertical .reader-verses p,

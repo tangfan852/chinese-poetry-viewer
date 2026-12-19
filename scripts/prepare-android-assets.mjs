@@ -32,7 +32,7 @@ fs.mkdirSync(ASSETS_VENDOR_DIR, { recursive: true });
 fs.mkdirSync(MIPMAP_XHDPI_DIR, { recursive: true });
 
 // 2. Copy web UI files and OpenCC standalone browser modules
-for (const file of ['index.html', 'styles.css', 'app.js']) {
+for (const file of ['index.html', 'styles.css', 'app.js', 'rare-pinyin.js']) {
   fs.copyFileSync(path.join(PUBLIC_DIR, file), path.join(ASSETS_WWW_DIR, file));
 }
 for (const file of ['t2cn.js', 'cn2t.js']) {
