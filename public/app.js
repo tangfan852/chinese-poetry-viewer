@@ -19,7 +19,7 @@ const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || null;
 const APP_VERSION =
   (IS_ANDROID && typeof window.AndroidBridge?.getAppVersion === 'function' && window.AndroidBridge.getAppVersion()) ||
   BOOT?.version ||
-  '1.0.4';
+  '1.0.5';
 
 const state = {
   view: 'recommend',
@@ -183,18 +183,26 @@ function buildCompanionHtml(poem, authorBio, relatedPoems, relAttr) {
   const trad = state.script === 'trad';
   const blocks = [];
   if (poem.prologue) {
-    blocks.push(`<section class="extra-block"><h4>${trad ? '導讀 / 賞析' : '导读 / 赏析'}</h4><p>${escapeHtml(poem.prologue)}</p></section>`);
+    blocks.push(
+      `<details class="extra-fold"><summary class="extra-fold-summary"><span class="extra-fold-label">${trad ? '導讀 / 賞析' : '导读 / 赏析'}</span><span class="extra-fold-hint">${trad ? '展開賞析' : '展开赏析'}</span></summary><div class="extra-fold-body"><p>${escapeHtml(poem.prologue)}</p></div></details>`
+    );
   }
   if (poem.notes?.length) {
-    blocks.push(`<section class="extra-block"><h4>${trad ? '注釋 / 評點' : '注释 / 评点'}</h4><ul>${poem.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></section>`);
+    blocks.push(
+      `<details class="extra-fold"><summary class="extra-fold-summary"><span class="extra-fold-label">${trad ? '注釋 / 評點' : '注释 / 评点'}</span><span class="extra-fold-hint">${poem.notes.length} ${trad ? '條' : '条'}</span></summary><div class="extra-fold-body"><ul>${poem.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div></details>`
+    );
   }
   if (authorBio?.bio) {
-    blocks.push(`<section class="extra-block"><h4>${trad ? '作者小傳' : '作者小传'} · ${escapeHtml(authorBio.name)}</h4><p>${escapeHtml(authorBio.bio)}</p></section>`);
+    blocks.push(
+      `<details class="extra-fold"><summary class="extra-fold-summary"><span class="extra-fold-label">${trad ? '作者小傳' : '作者小传'} · ${escapeHtml(authorBio.name)}</span><span class="extra-fold-hint">${trad ? '點擊查看' : '点击查看'}</span></summary><div class="extra-fold-body"><p>${escapeHtml(authorBio.bio)}</p></div></details>`
+    );
   }
   if (relatedPoems?.length) {
-    blocks.push(`<section class="extra-block"><h4>${escapeHtml(poem.author)}${trad ? '其他佳作' : '其他佳作'}</h4><div class="related-pills">${relatedPoems
-      .map((r) => `<button type="button" class="chip-btn" ${relAttr}="${r.id}">${escapeHtml(r.title)}</button>`)
-      .join('')}</div></section>`);
+    blocks.push(
+      `<details class="extra-fold"><summary class="extra-fold-summary"><span class="extra-fold-label">${escapeHtml(poem.author)}${trad ? '其他佳作' : '其他佳作'}</span><span class="extra-fold-hint">${relatedPoems.length} 篇</span></summary><div class="extra-fold-body"><div class="related-pills">${relatedPoems
+        .map((r) => `<button type="button" class="chip-btn" ${relAttr}="${r.id}">${escapeHtml(r.title)}</button>`)
+        .join('')}</div></div></details>`
+    );
   }
   return blocks.join('');
 }
@@ -1019,19 +1027,21 @@ function renderReaderModal() {
   const extraHtml = buildCompanionHtml(poem, authorBio, relatedPoems, 'data-related-id');
 
   $('reader-article').innerHTML = `
-    <header class="reader-header">
-      <h1 class="reader-title ${longTitle ? 'is-long' : ''}" id="reader-title">${escapeHtml(poem.title)}</h1>
-      <div class="reader-byline">
-        <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
-        <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
-        <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
-        <span class="pill-badge">${escapeHtml(poem.collection)}</span>
-        ${poem.section ? `<span>${escapeHtml(poem.section)}</span>` : ''}
+    <div class="reader-poem-focus">
+      <header class="reader-header">
+        <h1 class="reader-title ${longTitle ? 'is-long' : ''}" id="reader-title">${escapeHtml(poem.title)}</h1>
+        <div class="reader-byline">
+          <span class="dynasty-rubric">〔${escapeHtml(poem.dynasty)}〕</span>
+          <button type="button" class="author-link" data-jump-author="${escapeHtml(poem.authorKey || poem.author)}">${escapeHtml(poem.author)}</button>
+          <span class="author-seal" aria-hidden="true">${escapeHtml(makeAuthorSealText(poem.author))}</span>
+          <span class="pill-badge">${escapeHtml(poem.collection)}</span>
+          ${poem.section ? `<span>${escapeHtml(poem.section)}</span>` : ''}
+        </div>
+        <div class="fishetail-divider" aria-hidden="true">❖</div>
+      </header>
+      <div class="reader-verses ${isProse ? 'is-prose' : ''}">
+        ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
       </div>
-      <div class="fishetail-divider" aria-hidden="true">❖</div>
-    </header>
-    <div class="reader-verses ${isProse ? 'is-prose' : ''}">
-      ${renderVerseParagraphsHtml(poem.paragraphs, isProse)}
     </div>
     ${extraHtml ? `<div class="reader-extra">${extraHtml}</div>` : ''}
   `;
@@ -1191,22 +1201,87 @@ function openUpdateDialog() {
   checkLatestRelease();
 }
 
-// --- Event Wiring ---
-function initDialogLightDismissFallback() {
-  if ('closedBy' in HTMLDialogElement.prototype) return;
-  const outside = (e, d) => {
-    const r = d.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
+// --- Event Wiring & Modal Close Priority ---
+const DIALOG_PRIORITY_IDS = ['card-dialog', 'update-dialog', 'reader-dialog'];
+let suppressUnderlyingClickUntil = 0;
+
+function armDialogCloseShield(ms = 380) {
+  suppressUnderlyingClickUntil = Math.max(suppressUnderlyingClickUntil, performance.now() + ms);
+}
+
+function getTopOpenDialog() {
+  for (const id of DIALOG_PRIORITY_IDS) {
+    const dlg = $(id);
+    if (dlg?.open) return dlg;
+  }
+  return null;
+}
+
+function isOutsideDialogRect(e, dialog) {
+  const r = dialog.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+}
+
+function initDialogClosePriority() {
+  const pressedOutsideMap = new WeakMap();
+  const supportsClosedBy = 'closedBy' in HTMLDialogElement.prototype;
+
   document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
-    let pressedOutside = false;
-    dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
-    dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+    // Arm ghost-click shield whenever any dialog closes (covers native closedby="any", Esc, Back, and X button)
+    dialog.addEventListener('close', () => {
+      pressedOutsideMap.set(dialog, false);
+      armDialogCloseShield(380);
+    });
+
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutsideMap.set(dialog, e.target === dialog && isOutsideDialogRect(e, dialog));
+    });
+
+    // Fallback for browsers without native closedby: dismiss on click (never pointerup) to avoid click-through
+    if (!supportsClosedBy) {
+      dialog.addEventListener('click', (e) => {
+        const startedOutside = pressedOutsideMap.get(dialog);
+        pressedOutsideMap.set(dialog, false);
+        if (startedOutside && e.target === dialog && isOutsideDialogRect(e, dialog)) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          armDialogCloseShield(380);
+          dialog.close();
+        }
+      });
+    }
   });
+
+  // Capture-phase priority guard: closing a modal always wins over clicking any underlying poem card or button
+  document.addEventListener('click', (e) => {
+    if (performance.now() < suppressUnderlyingClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      return;
+    }
+
+    const topDialog = getTopOpenDialog();
+    if (!topDialog) return;
+
+    const clickedOutside = !topDialog.contains(e.target) || (e.target === topDialog && isOutsideDialogRect(e, topDialog));
+    if (clickedOutside) {
+      const startedOutside = pressedOutsideMap.get(topDialog);
+      pressedOutsideMap.set(topDialog, false);
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (startedOutside !== false) {
+        armDialogCloseShield(380);
+        topDialog.close();
+      }
+    }
+  }, true);
 }
 
 function initEvents() {
-  initDialogLightDismissFallback();
+  initDialogClosePriority();
 
   const searchInput = $('search-input');
   const clearBtn = $('clear-search-btn');
@@ -1495,9 +1570,11 @@ function initEvents() {
 
 async function bootstrap() {
   window.__handleAndroidBack = () => {
-    for (const id of ['card-dialog', 'update-dialog', 'reader-dialog']) {
-      const dlg = $(id);
-      if (dlg?.open) { dlg.close(); return true; }
+    const topDialog = getTopOpenDialog();
+    if (topDialog) {
+      armDialogCloseShield(380);
+      topDialog.close();
+      return true;
     }
     if (state.view !== 'recommend') { switchView('recommend'); return true; }
     return false;

@@ -544,6 +544,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
-        private const val APP_VERSION = "1.0.4"
+        private const val APP_VERSION = "1.0.5"
     }
 }
